@@ -26,6 +26,10 @@ if( HICMA_PARSEC_HAVE_CUDA )
     target_include_directories(testing_mx_bits PRIVATE ${CMAKE_SOURCE_DIR}/src/core)
     target_link_libraries(testing_mx_bits ${LD_LIB_CUDA_TARGETS})
 
+    # The cast of a tile to FP8 E4M3 against the CUDA toolkit conversion on the host (any CUDA GPU)
+    add_executable(testing_fp8_cast testing_fp8_cast.cu ${CMAKE_SOURCE_DIR}/src/core/hicma_parsec.cu)
+    target_link_libraries(testing_fp8_cast ${LD_LIB_CUDA_TARGETS})
+
     # Native MX GEMMs against the emulation (compute capability 10.0)
     add_executable(testing_mx_native testing_mx_native.cu
         ${CMAKE_SOURCE_DIR}/src/core/hicma_parsec_mx.cu

@@ -563,8 +563,16 @@ __global__ void hicma_tile_amax_GPU_kernel( int nrows, int ncols,
         __shared__ float warp_max[32];
         const long n = (long)nrows * ncols;
         float m = 0.0f;
-        for( long e = (long)blockIdx.x * blockDim.x + threadIdx.x; e < n; e += (long)gridDim.x * blockDim.x ) {
-                m = fmaxf(m, hicma_fp8_abs(S[(e / nrows) * lds + (e % nrows)]));
+        const long first = (long)blockIdx.x * blockDim.x + threadIdx.x, step = (long)gridDim.x * blockDim.x;
+        if( lds == nrows ) {
+                /* Contiguous tile: entry e is S[e] */
+                for( long e = first; e < n; e += step ) {
+                        m = fmaxf(m, hicma_fp8_abs(S[e]));
+                }
+        } else {
+                for( long e = first; e < n; e += step ) {
+                        m = fmaxf(m, hicma_fp8_abs(S[(e / nrows) * lds + (e % nrows)]));
+                }
         }
         for( int o = 16; o > 0; o >>= 1 ) {
                 m = fmaxf(m, __shfl_down_sync(0xffffffffu, m, o));
@@ -622,6 +630,42 @@ __global__ void hicma_fp8_scaled_convert_GPU_kernel( int nrows, int ncols,
         dst[idx*ldt+idy] = v;
 }
 
+/* The same codes, stored 8 at a time. One thread per row and chunk of 32
+ * columns: a warp reads 32 consecutive rows of one column at a time, and each
+ * thread stores the codes of its row as words of 64 bits. In the transposed
+ * layout the threads of a warp write to different rows, so every store is a
+ * memory transaction of its own: one per 8 codes here, one per code in the
+ * kernel above. Needs dst, ldt and padded_cols to be multiples of 8. */
+template <typename T>
+__global__ void hicma_fp8_scaled_convert_words_GPU_kernel( int nrows, int ncols,
+                int padded_rows, int padded_cols,
+                const T *S, int lds,
+                uint8_t *dst, int ldt, const float *scale ) {
+        const int nchunk = (padded_cols + 31) / 32;
+        const size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
+        if( tid >= (size_t)padded_rows * nchunk ) {
+                return;
+        }
+        const int row = (int)(tid % padded_rows);
+        const int col0 = (int)(tid / padded_rows) * 32;
+        const float s = scale[1];
+        unsigned long long *p = (unsigned long long *)(dst + (size_t)row * ldt + col0);
+        unsigned long long acc = 0ull;
+        for( int j = 0; j < 32 && col0 + j < padded_cols; j++ ) {
+                unsigned long long v = 0ull;
+                if( row < nrows && col0 + j < ncols ) {
+                        v = (uint8_t)__nv_cvt_float_to_fp8(
+                                hicma_fp8_scaled(S[(size_t)(col0 + j) * lds + row], s), __NV_SATFINITE, __NV_E4M3 );
+                }
+                /* Little endian: byte k of a word is column col0 + 8 * word + k */
+                acc |= v << (8 * (j & 7));
+                if( 7 == (j & 7) ) {
+                        *p++ = acc;
+                        acc = 0ull;
+                }
+        }
+}
+
 template <typename T>
 static void hicma_fp8_scaled_convert_launch( int nrows, int ncols,
                 const T *S, int lds, uint8_t *dst, int ldt,
@@ -640,6 +684,13 @@ static void hicma_fp8_scaled_convert_launch( int nrows, int ncols,
         }
         hicma_fp8_scale_GPU_kernel<<<1, 1, 0, stream>>>(scale);
 
+        if( 0 == ldt % 8 && 0 == padded_cols % 8 && 0 == (size_t)dst % 8 && padded_rows > 0 && padded_cols > 0 ) {
+                const int threads = 256;
+                const size_t n = (size_t)padded_rows * ((padded_cols + 31) / 32);
+                hicma_fp8_scaled_convert_words_GPU_kernel<T><<<(unsigned)((n + threads - 1) / threads), threads, 0, stream>>>(
+                        nrows, ncols, padded_rows, padded_cols, S, lds, dst, ldt, scale);
+                return;
+        }
         dim3 dimBlock(CHUNKSIZE, CHUNKSIZE);
         dim3 dimGrid((padded_rows+CHUNKSIZE-1)/CHUNKSIZE, (padded_cols+CHUNKSIZE-1)/CHUNKSIZE);
         hicma_fp8_scaled_convert_GPU_kernel<T><<<dimGrid, dimBlock, 0, stream>>>(
