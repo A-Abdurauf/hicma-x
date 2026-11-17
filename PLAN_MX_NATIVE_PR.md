@@ -170,6 +170,16 @@ goes into a pull request description.
    upstream `main`; one commit per logical change, messages in the style of
    the repository; no build directories, no notes. Reread the diff of each
    branch once as a reviewer would.
+   Keep each pull request minimal (asked by the author on 2026-11-17).
+   `mx-formats` is 26 files and about 3200 added lines against `main`, of
+   which about 1230 are the four test programs and 230 this plan. Go through
+   it before the split and leave out what a pull request does not need:
+   experiment switches, a second way of doing the same thing (for instance
+   the one-code-per-store FP8 kernel if every caller is aligned, the
+   reference encoder outside the tests, one of the two scale rules once the
+   default is chosen), options nobody will set, and tests that repeat each
+   other (`testing_mx_bits` is a demonstration; its checks could move into
+   `testing_mx_quant`).
 7. **PaRSEC report** (to do). File the lazy class initialization race
    (`parsec_class_initialize` sets `cls_initialized` without a barrier; on
    aarch64 another thread can read it before `cls_construct_array`) with the
