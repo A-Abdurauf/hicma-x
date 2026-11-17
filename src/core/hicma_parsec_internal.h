@@ -650,13 +650,18 @@ typedef struct hicma_parsec_params_s {
     int counter_stride;       /**< Slots per counter row: CPU threads + GPU streams */
     int counter_gpu_offset;   /**< First GPU-stream slot in a counter row */
     int fp8;                  /**< --fp8: 1 (default) use FP8 GEMMs where the GPUs support them; 0: never */
-    int fp8_enabled;          /**< HAVE_FP8, --fp8, kind 8, 9 or 10, and every GPU supports FP8 GEMM (CC >= 8.9) or --mx_emulate */
+    int fp8_enabled;          /**< HAVE_FP8, --fp8, kind 8, 9 or 10, and every GPU runs the GEMMs of the FP8 tier (FP8: CC >= 8.9; an MX format: a native kernel) or --mx_emulate */
     int fp8_scaling;          /**< FP8 GEMMs: scale each operand tile by a power of two from its amax */
     char *mx_format_name;     /**< --mx_format: none (default), mxfp8, mxfp6_e2m3, mxfp6_e3m2 or mxfp4 */
     int mx_format;            /**< hicma_mx_format_t of --mx_format: the format of the GEMMs of the FP8 tier */
     int mx_emulate;           /**< --mx_emulate: run the GEMMs of the FP8 tier as FP32 GEMMs on operands rounded by value to the format */
     int lp_emulated;          /**< fp8_enabled and mx_emulate: the FP8 tier is emulated in FP32 */
     double lp_eps;            /**< Unit roundoff the decisions use for the FP8 tier: EPS_FP8, or that of --mx_format */
+    int mx_scale_rule;        /**< --mx_scale_rule: HICMA_MX_SCALE_OCP (0, default) or HICMA_MX_SCALE_NOSAT (1) */
+    char *mx_backend_name;    /**< --mx_backend: auto (default), cublaslt or cutlass */
+    int mx_native;            /**< fp8_enabled, an MX format and not mx_emulate: the FP8 tier runs native block-scaled GEMMs */
+    int mx_backend;           /**< Kernel of the native MX GEMMs (HICMA_MX_BACKEND_CUBLASLT or _CUTLASS), 0 unless mx_native */
+    int fp8_send;             /**< Tiles of the FP8 tier are sent as FP8 E4M3 scaled per tile: fp8_enabled, neither emulated nor an MX format (whose operands are encoded in the GEMM) */
 
     /* ========================================================================
      * Performance metrics
@@ -988,6 +993,7 @@ typedef struct parsec_potrf_stream_workspace_s {
     cublasLtMatmulDesc_t matmulDesc_scaled; /**< matmulDesc with A/B scale pointers */
     cublasLtMatmulHeuristicResult_t heuristic_scaled; /**< Heuristic result for matmulDesc_scaled */
     float *fp8_scale;                       /**< Device, 8 floats: A {amax, s, 1/s, -}, B {amax, s, 1/s, -} */
+    hicma_mx_gemm_t *mx_gemm;               /**< Native MX GEMMs (mx_native): operand buffers and kernel handles */
 #endif
 
 } parsec_potrf_stream_workspace_t;

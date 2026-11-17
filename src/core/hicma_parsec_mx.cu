@@ -19,7 +19,11 @@
 struct mx_fmt {
     int ebits, mbits, emax, emin;
     double fmax, u;
+    int scale_rule;   /* HICMA_MX_SCALE_* */
 };
+
+/* Rule of the scales, for every kernel of this file (hicma_mx_set_scale_rule) */
+static int mx_scale_rule = HICMA_MX_SCALE_OCP;
 
 static mx_fmt mx_fmt_of(int format)
 {
@@ -28,7 +32,7 @@ static mx_fmt mx_fmt_of(int format)
         exit(1);
     }
     const hicma_mx_format_params_t *p = &hicma_mx_formats[format];
-    mx_fmt f = { p->ebits, p->mbits, p->emax, p->emin, p->fmax, p->u };
+    mx_fmt f = { p->ebits, p->mbits, p->emax, p->emin, p->fmax, p->u, mx_scale_rule };
     return f;
 }
 
@@ -59,11 +63,17 @@ __device__ __forceinline__ int mx_ilog2(double x)
  * Exponent se of the scale X = 2^se of a block whose largest magnitude is
  * amax, within what E8M0 stores (byte se + 127, 255 is NaN). A block of zeros
  * takes X = 1.
+ *
+ * HICMA_MX_SCALE_OCP: se = floor(log2(amax)) - emax. amax / X is in the top
+ * binade of the format and saturates when it is above fmax.
+ * HICMA_MX_SCALE_NOSAT: one more when amax / X would be above fmax, so that
+ * no entry saturates: amax / X is then in the binade below the top one.
  */
-__device__ __forceinline__ int mx_scale_exp(double amax, int emax)
+__device__ __forceinline__ int mx_scale_exp(double amax, const mx_fmt &f)
 {
     if( !(amax > 0.0) ) return 0;
-    int se = mx_ilog2(amax) - emax;
+    int se = mx_ilog2(amax) - f.emax;
+    if( HICMA_MX_SCALE_NOSAT == f.scale_rule && ldexp(amax, -se) > f.fmax ) se++;
     return se < -127 ? -127 : (se > 127 ? 127 : se);
 }
 
@@ -135,7 +145,7 @@ __global__ void mx_quantize_kernel( mx_fmt f, int elem_size, int nrows, int ncol
         const void *S, int lds, float *T, int ldt )
 {
     MX_BLOCK_OF_THREAD;
-    const int se = mx_scale_exp(mx_block_amax(S, elem_size, lds, row, col0, col1), f.emax);
+    const int se = mx_scale_exp(mx_block_amax(S, elem_size, lds, row, col0, col1), f);
     for( int j = col0; j < col1; j++ ) {
         double x = mx_load(S, elem_size, (size_t)j * lds + row);
         double q = ldexp(mx_round(ldexp(fabs(x), -se), f), se);
@@ -147,7 +157,7 @@ __global__ void mx_encode_kernel( mx_fmt f, int elem_size, int nrows, int ncols,
         const void *S, int lds, uint8_t *codes, int ldk, uint8_t *scales )
 {
     MX_BLOCK_OF_THREAD;
-    const int se = mx_scale_exp(mx_block_amax(S, elem_size, lds, row, col0, col1), f.emax);
+    const int se = mx_scale_exp(mx_block_amax(S, elem_size, lds, row, col0, col1), f);
     scales[(size_t)row * (ldk / HICMA_MX_BLOCK) + blk] = (uint8_t)(se + 127);
     for( int j = col0; j < col0 + HICMA_MX_BLOCK; j++ ) {
         unsigned code = 0u;
@@ -157,6 +167,45 @@ __global__ void mx_encode_kernel( mx_fmt f, int elem_size, int nrows, int ncols,
             if( x < 0.0 ) code |= 1u << (f.ebits + f.mbits);
         }
         codes[(size_t)row * ldk + j] = (uint8_t)code;
+    }
+}
+
+/* One thread per block of 32, padding included: blocks are numbered
+ * row + blk * nrows, blk < ldk / 32. The 32 codes of a block are a whole
+ * number of bytes in every format, so no two threads write the same byte. */
+__global__ void mx_encode_native_kernel( mx_fmt f, int elem_size, int nrows, int ncols,
+        const void *S, int lds, uint8_t *codes, int ldk, uint8_t *scales )
+{
+    const int nblk = ldk / HICMA_MX_BLOCK;
+    const size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if( tid >= (size_t)nrows * nblk ) return;
+    const int row = (int)(tid % nrows);
+    const int blk = (int)(tid / nrows);
+    const int col0 = blk * HICMA_MX_BLOCK;
+    const int col1 = (col0 + HICMA_MX_BLOCK < ncols) ? col0 + HICMA_MX_BLOCK : ncols;
+    const int bits = f.ebits + f.mbits + 1;
+
+    const int se = (col0 < ncols) ? mx_scale_exp(mx_block_amax(S, elem_size, lds, row, col0, col1), f) : 0;
+    scales[ ((size_t)(blk / 4) + (size_t)(row / 128) * (nblk / 4)) * 512
+            + (row % 32) * 16 + ((row % 128) / 32) * 4 + blk % 4 ] = (uint8_t)(se + 127);
+
+    uint8_t *p = codes + (size_t)row * (ldk / 8 * bits) + (size_t)blk * (HICMA_MX_BLOCK / 8 * bits);
+    unsigned acc = 0u;
+    int nacc = 0;
+    for( int j = col0; j < col0 + HICMA_MX_BLOCK; j++ ) {
+        unsigned code = 0u;
+        if( j < ncols ) {
+            double x = mx_load(S, elem_size, (size_t)j * lds + row);
+            code = mx_code(mx_round(ldexp(fabs(x), -se), f), f);
+            if( x < 0.0 ) code |= 1u << (f.ebits + f.mbits);
+        }
+        acc |= code << nacc;
+        nacc += bits;
+        while( nacc >= 8 ) {
+            *p++ = (uint8_t)(acc & 0xffu);
+            acc >>= 8;
+            nacc -= 8;
+        }
     }
 }
 
@@ -186,7 +235,7 @@ __global__ void mx_scan_kernel( mx_fmt_all all, int elem_size, int nrows, int nc
     int se[HICMA_MX_NB_FORMATS];
     for( int k = 1; k < HICMA_MX_NB_FORMATS; k++ ) {
         lost[k] = 0.0;
-        se[k] = mx_scale_exp(amax, all.f[k].emax);
+        se[k] = mx_scale_exp(amax, all.f[k]);
     }
     for( int j = col0; j < col1; j++ ) {
         const double a = fabs(mx_load(S, elem_size, (size_t)j * lds + row));
@@ -214,6 +263,15 @@ __global__ void mx_scan_kernel( mx_fmt_all all, int elem_size, int nrows, int nc
 
 extern "C" {
 
+void hicma_mx_set_scale_rule( int rule )
+{
+    if( HICMA_MX_SCALE_OCP != rule && HICMA_MX_SCALE_NOSAT != rule ) {
+        fprintf(stderr, "MX: scale rule %d is not valid\n", rule);
+        exit(1);
+    }
+    mx_scale_rule = rule;
+}
+
 void hicma_mx_quantize_GPU( int format, int src_elem_size, int nrows, int ncols,
         const void *S, int lds, float *T, int ldt, cudaStream_t stream )
 {
@@ -238,6 +296,21 @@ void hicma_mx_encode_GPU( int format, int src_elem_size, int nrows, int ncols,
             mx_fmt_of(format), src_elem_size, nrows, ncols, S, lds, codes, ldk, scales);
 }
 
+void hicma_mx_encode_native_GPU( int format, int src_elem_size, int nrows, int ncols,
+        const void *S, int lds, uint8_t *codes, int ldk, uint8_t *scales,
+        cudaStream_t stream )
+{
+    mx_check_elem_size(src_elem_size);
+    if( ldk < ncols || 0 != ldk % 128 ) {
+        fprintf(stderr, "MX: native ldk %d is not a multiple of 128 of at least %d\n", ldk, ncols);
+        exit(1);
+    }
+    if( nrows <= 0 || ncols <= 0 ) return;
+    const size_t nthreads = (size_t)nrows * (ldk / HICMA_MX_BLOCK);
+    mx_encode_native_kernel<<<(unsigned)((nthreads + HICMA_MX_THREADS - 1) / HICMA_MX_THREADS), HICMA_MX_THREADS, 0, stream>>>(
+            mx_fmt_of(format), src_elem_size, nrows, ncols, S, lds, codes, ldk, scales);
+}
+
 void hicma_mx_decode_GPU( int format, int nrows, int ncols,
         const uint8_t *codes, int ldk, const uint8_t *scales,
         float *T, int ldt, cudaStream_t stream )
@@ -254,7 +327,7 @@ void hicma_mx_scan_GPU( int src_elem_size, int nrows, int ncols,
     cudaMemsetAsync(stats, 0, HICMA_MX_NB_STATS * sizeof(double), stream);
     if( nrows <= 0 || ncols <= 0 ) return;
     mx_fmt_all all;
-    all.f[0] = mx_fmt{ 0, 0, 0, 0, 0.0, 0.0 };
+    all.f[0] = mx_fmt{ 0, 0, 0, 0, 0.0, 0.0, 0 };
     for( int k = 1; k < HICMA_MX_NB_FORMATS; k++ ) all.f[k] = mx_fmt_of(k);
     mx_scan_kernel<<<mx_grid(nrows, ncols), HICMA_MX_THREADS, 0, stream>>>(
             all, src_elem_size, nrows, ncols, S, lds, stats);

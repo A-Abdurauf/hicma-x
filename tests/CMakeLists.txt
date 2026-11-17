@@ -21,6 +21,17 @@ if( HICMA_PARSEC_HAVE_CUDA )
     target_include_directories(testing_mx_quant PRIVATE ${CMAKE_SOURCE_DIR}/src/core)
     target_link_libraries(testing_mx_quant ${LD_LIB_CUDA_TARGETS})
 
+    # Native MX GEMMs against the emulation (compute capability 10.0)
+    add_executable(testing_mx_native testing_mx_native.cu
+        ${CMAKE_SOURCE_DIR}/src/core/hicma_parsec_mx.cu
+        ${CMAKE_SOURCE_DIR}/src/core/hicma_parsec_mx_gemm.cu)
+    target_include_directories(testing_mx_native PRIVATE ${CMAKE_SOURCE_DIR}/src/core)
+    target_link_libraries(testing_mx_native ${LD_LIB_CUDA_TARGETS})
+    if(HICMA_PARSEC_MX_CUTLASS)
+        target_sources(testing_mx_native PRIVATE $<TARGET_OBJECTS:hicma_parsec_mx_cutlass>)
+        target_compile_definitions(testing_mx_native PRIVATE HICMA_PARSEC_MX_CUTLASS)
+    endif()
+
     # Executable testing_gpu_bandwidth
     add_executable(testing_gpu_bandwidth testing_gpu_bandwidth.cpp)
     target_link_libraries(testing_gpu_bandwidth ${LD_LIB_CUDA_TARGETS})

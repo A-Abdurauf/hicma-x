@@ -178,6 +178,7 @@ if(HICMA_PARSEC_HAVE_CUDA)
             core/hicma_parsec.cu 
             core/hicma_parsec_stochastic_rounding.cu
             core/hicma_parsec_mx.cu
+            core/hicma_parsec_mx_gemm.cu
             core/hamming_distance.cu
         )
         message(STATUS "Adding CUDA files with CUTLASS support")
@@ -186,6 +187,7 @@ if(HICMA_PARSEC_HAVE_CUDA)
             core/hicma_parsec.cu
             core/hicma_parsec_stochastic_rounding.cu
             core/hicma_parsec_mx.cu
+            core/hicma_parsec_mx_gemm.cu
         )
         message(STATUS "Adding CUDA files")
     endif(ENABLE_CUTLASS)
@@ -212,6 +214,26 @@ else(BUILD_SHARED_LIBS)
     add_library(hicma_parsec STATIC ${SRC})
     message(STATUS "Building static library: libhicma_parsec.a")
 endif(BUILD_SHARED_LIBS)
+
+# CUTLASS SM100 block-scaled GEMMs of the MX formats: one object, compiled for
+# sm_100a and C++17 whatever CMAKE_CUDA_ARCHITECTURES the rest is built for
+if(HICMA_PARSEC_HAVE_CUDA AND HICMA_PARSEC_MX_CUTLASS)
+    add_library(hicma_parsec_mx_cutlass OBJECT core/hicma_parsec_mx_cutlass.cu)
+    set_target_properties(hicma_parsec_mx_cutlass PROPERTIES
+        CUDA_ARCHITECTURES 100a
+        CUDA_STANDARD 17
+        CUDA_STANDARD_REQUIRED ON
+        POSITION_INDEPENDENT_CODE ON
+    )
+    target_include_directories(hicma_parsec_mx_cutlass PRIVATE
+        ${CUTLASS_ROOT}/include
+        ${CUTLASS_ROOT}/tools/util/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/core
+    )
+    target_compile_options(hicma_parsec_mx_cutlass PRIVATE --expt-relaxed-constexpr)
+    target_sources(hicma_parsec PRIVATE $<TARGET_OBJECTS:hicma_parsec_mx_cutlass>)
+    target_compile_definitions(hicma_parsec PRIVATE HICMA_PARSEC_MX_CUTLASS)
+endif()
 
 # Set target properties
 set_target_properties(hicma_parsec PROPERTIES

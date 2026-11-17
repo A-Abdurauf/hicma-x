@@ -110,6 +110,7 @@ ctest --preset=release
 | `ENABLE_SANITIZER` | `OFF` | Enable AddressSanitizer instrumentation |
 | `HICMA_ASAN_RUNTIME_LIBRARY` | empty | Optional absolute path to `libasan.so` when sanitizer link probe fails |
 | `ENABLE_CUTLASS` | `OFF` | Enable CUTLASS support (requires CUDA) |
+| `HICMA_PARSEC_MX_CUTLASS` | `OFF` | Build the CUTLASS SM100 block-scaled GEMMs that run the OCP MX formats natively on Blackwell (compute capability 10.0): `--mx_format mxfp8`, `mxfp6_e2m3`, `mxfp6_e3m2`, `mxfp4`. Needs CUDA, `CUTLASS_ROOT` (a header-only checkout with `include/cutlass/detail/sm100_blockscaled_layout.hpp`) and a toolkit that knows `sm_100a`. Without it `mxfp8` still runs natively, through cuBLASLt; every format can be emulated on any GPU with `--mx_emulate 1` |
 | `CMAKE_CUDA_ARCHITECTURES` | `70 80 90 90a` | Target CUDA architectures |
 
 Check CMake for more options.
@@ -226,6 +227,15 @@ cmake ../ \
   -DROCM_PATH="$ROCM_PATH"
 
 ``` 
+##### GB200 (Grace + Blackwell)
+`scripts/install_gb200.sh` builds a sequential OpenBLAS and fetches CUTLASS if the node has neither, then configures with
+```bash
+cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DHICMA_PARSEC_HAVE_CUDA=ON \
+  -DCMAKE_CUDA_ARCHITECTURES=100a \
+  -DHICMA_PARSEC_MX_CUTLASS=ON -DCUTLASS_ROOT=/path/to/cutlass
+```
+The script also passes the flags gcc 14 needs for HCORE and STARS-H. `tests/testing_mx_native` checks the native MX GEMMs against their emulation.
+
 ##### Jetstream2 
 This is the cmake command using gcc and openmpi.
 ```bash

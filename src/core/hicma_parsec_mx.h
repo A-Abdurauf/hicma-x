@@ -112,8 +112,23 @@ static inline int hicma_mx_admissible(int format, const double *stats, double ep
     return hicma_mx_error_bound(format, stats) <= eps * norm_global;
 }
 
+/** Rules for the scale X = 2^se of a block whose largest magnitude is amax */
+#define HICMA_MX_SCALE_OCP   0  /**< se = floor(log2(amax)) - emax, as the OCP MX specification suggests: entries above fmax * X saturate */
+#define HICMA_MX_SCALE_NOSAT 1  /**< The smallest se for which amax <= fmax * X: no saturation, one bit less for the blocks it raises */
+
+/** Kernels of the native block-scaled GEMMs (Blackwell, compute capability 10.0) */
+#define HICMA_MX_BACKEND_AUTO     0  /**< cuBLASLt for mxfp8, CUTLASS for the other formats */
+#define HICMA_MX_BACKEND_CUBLASLT 1  /**< cuBLASLt, E4M3 with VEC32_UE8M0 scales: MXFP8 only */
+#define HICMA_MX_BACKEND_CUTLASS  2  /**< CUTLASS SM100 block-scaled GEMM: every format (HICMA_PARSEC_MX_CUTLASS builds) */
+
 #if defined(__CUDACC__) || defined(PARSEC_HAVE_DEV_CUDA_SUPPORT)
 #include <cuda_runtime_api.h>
+
+/**
+ * @brief Rule of the scales for every MX function below, HICMA_MX_SCALE_OCP
+ *        (default) or HICMA_MX_SCALE_NOSAT. Process wide; set it before use.
+ */
+void hicma_mx_set_scale_rule( int rule );
 
 /** Columns of a tile's codes, padded to whole blocks */
 static inline int hicma_mx_ld(int ncols)
@@ -166,6 +181,121 @@ void hicma_mx_decode_GPU( int format, int nrows, int ncols,
  */
 void hicma_mx_scan_GPU( int src_elem_size, int nrows, int ncols,
         const void *S, int lds, double *stats, cudaStream_t stream );
+
+/* ---- Native block-scaled GEMMs (Blackwell, compute capability 10.0) ---- */
+
+/** Bits of an element of a format, sign included */
+static inline int hicma_mx_elem_bits(int format)
+{
+    return hicma_mx_formats[format].ebits + hicma_mx_formats[format].mbits + 1;
+}
+
+/**
+ * Columns of a tile's native codes: whole MMA tiles of 128 along K. That is
+ * the alignment the block-scaled kernels ask of the 6 and 4-bit formats, and
+ * it makes the number of blocks of 32 a multiple of 4, as the layout of the
+ * scales needs.
+ */
+static inline int hicma_mx_native_ld(int ncols)
+{
+    return (ncols + 127) / 128 * 128;
+}
+
+/** Bytes of the native codes of a tile of nrows rows (rows of ldk elements, packed) */
+static inline size_t hicma_mx_native_code_bytes(int format, int nrows, int ldk)
+{
+    return (size_t)nrows * ldk / 8 * hicma_mx_elem_bits(format);
+}
+
+/** Bytes of the native scales of a tile of nrows rows */
+static inline size_t hicma_mx_native_scale_bytes(int nrows, int ldk)
+{
+    return (size_t)((nrows + 127) / 128 * 128) * (ldk / HICMA_MX_BLOCK);
+}
+
+/**
+ * @brief Encode a tile in an MX format, as the block-scaled GEMMs take it
+ *
+ * Same values as hicma_mx_encode_GPU and hicma_mx_quantize_GPU, in the layout
+ * of the SM100 block-scaled tensor cores (cuBLASLt VEC32_UE8M0 and CUTLASS):
+ *
+ * - codes: row i of the tile is the ldk elements at byte i * ldk * bits / 8,
+ *   packed from the least significant bit (FP8: one per byte, FP6: 4 in 3
+ *   bytes, FP4: 2 per byte), zero for ncols <= j < ldk. Rows are contiguous
+ *   along K, the summed dimension of C -= A * B^T for both A and B.
+ * - scales: the E8M0 scale of block b of row i is at
+ *       ((b / 4) + (i / 128) * (ldk / 128)) * 512
+ *           + (i % 32) * 16 + ((i % 128) / 32) * 4 + b % 4,
+ *   i.e. tiles of 128 rows by 4 blocks, K-tiles first.
+ *
+ * @param[in] ldk  Columns of codes: hicma_mx_native_ld(ncols)
+ * @param[out] codes   hicma_mx_native_code_bytes(format, nrows, ldk) bytes
+ * @param[out] scales  hicma_mx_native_scale_bytes(nrows, ldk) bytes; the rows
+ *                     past nrows are not written
+ */
+void hicma_mx_encode_native_GPU( int format, int src_elem_size, int nrows, int ncols,
+        const void *S, int lds, uint8_t *codes, int ldk, uint8_t *scales,
+        cudaStream_t stream );
+
+/**
+ * @brief Kernel that runs a format natively on a device, or 0 if none does
+ *
+ * @param[in] backend  HICMA_MX_BACKEND_AUTO, or the kernel asked for
+ * @param[in] cc_major, cc_minor  Compute capability of the device
+ * @return HICMA_MX_BACKEND_CUBLASLT, HICMA_MX_BACKEND_CUTLASS or 0
+ */
+int hicma_mx_gemm_backend( int format, int backend, int cc_major, int cc_minor );
+
+const char *hicma_mx_gemm_backend_name( int backend );
+
+/** State of the native GEMMs of one stream: operand buffers and kernel handles */
+typedef struct hicma_mx_gemm_s hicma_mx_gemm_t;
+
+/**
+ * @brief Create the state of the native GEMMs of a stream, on the current device
+ *
+ * @param[in] backend   HICMA_MX_BACKEND_CUBLASLT or HICMA_MX_BACKEND_CUTLASS
+ *                      (see hicma_mx_gemm_backend)
+ * @param[in] max_rows  Largest number of rows of an operand (m and n of the GEMM)
+ * @param[in] max_cols  Largest number of columns of an operand (k of the GEMM)
+ * @return 0, or -1 with a message on stderr
+ */
+int hicma_mx_gemm_create( hicma_mx_gemm_t **plan, int format, int backend, int max_rows, int max_cols );
+
+void hicma_mx_gemm_destroy( hicma_mx_gemm_t *plan );
+
+/**
+ * @brief Encode operand `which` (0: A, 1: B) of the next GEMM into the state
+ *
+ * @param[in] S  nrows x ncols, column major, entries of src_elem_size bytes
+ */
+int hicma_mx_gemm_set_operand( hicma_mx_gemm_t *plan, int which, int src_elem_size,
+        int nrows, int ncols, const void *S, int lds, cudaStream_t stream );
+
+/**
+ * @brief C = alpha * A * B^T + beta * C on the operands of hicma_mx_gemm_set_operand
+ *
+ * @param[in,out] C  m x n, FP32, column major; ldc a multiple of 4 with CUTLASS
+ * @return 0, or -1 with a message on stderr
+ */
+int hicma_mx_gemm_run( hicma_mx_gemm_t *plan, float alpha, float beta, float *C, int ldc,
+        cudaStream_t stream );
+
+/**
+ * @brief Native block-scaled GEMM: C = alpha * fl(A) * fl(B)^T + beta * C
+ *
+ * fl() rounds to the format of the state, in blocks of 32 along the columns
+ * of A and B. Up to the order of the FP32 accumulation this is cublasSgemm on
+ * the output of hicma_mx_quantize_GPU.
+ *
+ * @param[in] A  m x k, column major, entries of a_elem_size bytes (8, 4 or 2)
+ * @param[in] B  n x k, column major, entries of b_elem_size bytes
+ * @param[in,out] C  m x n, FP32, column major
+ */
+int hicma_mx_gemm( hicma_mx_gemm_t *plan, int m, int n, int k, float alpha,
+        const void *A, int a_elem_size, int lda,
+        const void *B, int b_elem_size, int ldb,
+        float beta, float *C, int ldc, cudaStream_t stream );
 
 #endif /* CUDA */
 

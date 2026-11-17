@@ -367,9 +367,9 @@ void hicma_parsec_decisions_send_analysis( hicma_parsec_params_t *params ) {
                 /* Set to HP by default */
                 params->decisions_send[n*NT+m] = DENSE_HP;
 #if HAVE_FP8
-                /* Emulated, the FP8 tier has no send format: its operands are
-                 * rounded in the GEMM */
-                if( params->fp8_enabled && !params->lp_emulated ) {
+                /* Emulated or in an MX format, the FP8 tier has no send
+                 * format: its operands are rounded in the GEMM */
+                if( params->fp8_send ) {
                     params->decisions_send[n*NT+m] = DENSE_FP8;
                 }
 #endif

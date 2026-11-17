@@ -540,9 +540,11 @@ int hicma_parsec_potrf( parsec_context_t *parsec,
                     params->nb_gemms[DENSE_DP*counter_stride], params->nb_gemms[DENSE_SP*counter_stride], params->nb_gemms[DENSE_HP*counter_stride],
                     params->nb_gemms[DENSE_FP8*counter_stride], params->nb_gemms[LOW_RANK_DP*counter_stride], params->nb_gemms[LOW_RANK_SP*counter_stride], params->nb_datatype_conversions[0]);
             if( params->fp8_enabled ) {
-                fprintf(stderr, GRN"DENSE_FP8 GEMMs: format= %s executed= %s\n"RESET,
+                fprintf(stderr, GRN"DENSE_FP8 GEMMs: format= %s executed= %s kernel= %s\n"RESET,
                         HICMA_MX_NONE == params->mx_format ? "fp8_e4m3_tile_scaled" : hicma_mx_formats[params->mx_format].name,
-                        params->lp_emulated ? "emulated_in_FP32" : "native");
+                        params->lp_emulated ? "emulated_in_FP32" : "native",
+                        params->lp_emulated ? "cublasSgemm"
+                            : HICMA_MX_BACKEND_CUTLASS == params->mx_backend ? "cutlass_block_scaled" : "cublasLtMatmul");
             }
         }
     }

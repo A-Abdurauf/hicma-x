@@ -355,6 +355,9 @@ void workspace_memory_free( parsec_potrf_workspace_t *ws)
                 /* Emulated FP8 tier */
                 cudaFree(ws->gpu_workspace[i].stream_workspace[j].fp8_scale);
             }
+            /* Native MX GEMMs */
+            hicma_mx_gemm_destroy(ws->gpu_workspace[i].stream_workspace[j].mx_gemm);
+            ws->gpu_workspace[i].stream_workspace[j].mx_gemm = NULL;
 #endif
             /*******************************/
 
@@ -657,6 +660,13 @@ void gpu_temporay_buffer_init( hicma_parsec_data_t *data, hicma_parsec_params_t 
                 HICMA_GPU_HANDLE_CHECK(cudaSuccess == cudaMalloc((void **)&fp8_scale, 8 * sizeof(float)), "FP8 scale buffer");
                 HICMA_GPU_HANDLE_CHECK(cudaSuccess == cudaMemset(fp8_scale, 0, 8 * sizeof(float)), "FP8 scale buffer");
                 data->ws_gpu->gpu_workspace[i].stream_workspace[j].fp8_scale = fp8_scale;
+            } else if( params->mx_native ) {
+                /* Native MX GEMMs: the codes and scales of the two operands
+                 * of a GEMM and the handles of the kernel, for tiles of
+                 * mb x mb. No per-tile-scaled FP8 GEMM runs. */
+                HICMA_GPU_HANDLE_CHECK(0 == hicma_mx_gemm_create(
+                            &data->ws_gpu->gpu_workspace[i].stream_workspace[j].mx_gemm,
+                            params->mx_format, params->mx_backend, mb, mb), "native MX GEMM setup");
             } else if( params->fp8_enabled ) {
                 // lightHandle
                 cublasLtHandle_t lightHandle;

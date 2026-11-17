@@ -53,6 +53,22 @@ It needs to compile with "GENOMICS" enabled.
 
 Note: the input data is needed, which can be downloaded at: https://drive.google.com/drive/u/0/folders/1RnnVJPcoeokI8J0Q5pcytIWqU2muU10t
 
+### OCP MX formats in the low-precision GEMM tier
+
+Kinds 8 (precisions decided before the factorization) and 10 (decided per GEMM at run time, `--adaptive_decision_runtime 1`) run their lowest GEMM tier in FP8 E4M3 scaled per tile, or in an OCP MX block-scaled format with `--mx_format`:
+
+```bash
+# Run-time decisions (kind 10); for kind 8: --adaptive_decision_runtime 0 --kind_of_cholesky 8
+./tests/testing_potrf_tlr --N 40960 --NB 2048 --band_dense_dp 1000 --adaptive_decision 1 --adaptive_decision_runtime 1 \
+    --fixedacc 1.0e-8 --kind_of_problem 2 --gpus 1 --adaptive_memory 1 --check --mx_format mxfp8
+```
+
+- `--mx_format mxfp8|mxfp6_e2m3|mxfp6_e3m2|mxfp4`: native block-scaled GEMMs on GPUs of compute capability 10.0. `mxfp8` runs through cuBLASLt; the others, and `--mx_backend cutlass`, need a `HICMA_PARSEC_MX_CUTLASS` build.
+- `--mx_emulate 1`: the same values through FP32 GEMMs, on any GPU. Without `--mx_format` it emulates the per-tile-scaled FP8.
+- `--fp8 0`: no low tier.
+
+The run prints `mx_format= ... mx_native= ... mx_backend= ...` at startup and `DENSE_FP8 GEMMs: format= ... executed= native|emulated_in_FP32 kernel= ...` after the factorization. `tests/testing_mx_quant` (any CUDA GPU) and `tests/testing_mx_native` (compute capability 10.0) test the formats and the native GEMMs without PaRSEC.
+
 ## Program Parameters
 
 The following options are available (use `--help` to see the complete list):

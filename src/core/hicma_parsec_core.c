@@ -3880,35 +3880,49 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
         uint16_t A_send = params_tlr->decisions_send[k*descA->lmt+m];
         uint16_t B_send = params_tlr->decisions_send[k*descA->lmt+n];
 
-        if( params_tlr->lp_emulated ) {
-            /* Emulation: round A and B by value to the format of the tier and
-             * run the GEMM in FP32. Emulated, tiles are never sent in FP8
-             * (hicma_parsec_decisions_send_analysis). */
+        if( params_tlr->lp_emulated || params_tlr->mx_native ) {
+            /* Emulated or in an MX format, the operands are rounded here and
+             * tiles are never sent in FP8 (hicma_parsec_decisions_send_analysis) */
             if( (DENSE_DP != A_send && DENSE_SP != A_send && DENSE_HP != A_send)
                     || (DENSE_DP != B_send && DENSE_SP != B_send && DENSE_HP != B_send) ) {
-                fprintf(stderr, "Precision of A or B is not correct in the emulated FP8 GEMM: %d %d %d: %u %u!\n",
-                        m, n, k, (unsigned)A_send, (unsigned)B_send);
+                fprintf(stderr, "Precision of A or B is not correct in the %s FP8 GEMM: %d %d %d: %u %u!\n",
+                        params_tlr->mx_native ? "native MX" : "emulated", m, n, k, (unsigned)A_send, (unsigned)B_send);
                 HICMA_GPU_TIME_RETURN;
             }
+            const int A_size = (DENSE_DP == A_send) ? (int)sizeof(double) : (DENSE_SP == A_send) ? (int)sizeof(float) : 2;
+            const int B_size = (DENSE_DP == B_send) ? (int)sizeof(double) : (DENSE_SP == B_send) ? (int)sizeof(float) : 2;
             hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
-            hicma_parsec_lp_emulate_operand( params_tlr,
-                    (DENSE_DP == A_send) ? (int)sizeof(double) : (DENSE_SP == A_send) ? (int)sizeof(float) : 2,
-                    tempmm, descA->mb, A, descA->mb, (float *)A_s, descA->mb,
-                    stream_found->fp8_scale, cuda_stream->cuda_stream );
             hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
-            hicma_parsec_lp_emulate_operand( params_tlr,
-                    (DENSE_DP == B_send) ? (int)sizeof(double) : (DENSE_SP == B_send) ? (int)sizeof(float) : 2,
-                    descA->mb, descA->mb, B, descA->mb, (float *)B_s, descA->mb,
-                    stream_found->fp8_scale + 4, cuda_stream->cuda_stream );
-            float alpha_e = -1.0f, beta_e = 1.0f;
-            status = cublasSgemm( handle, CUBLAS_OP_N, CUBLAS_OP_T,
-                    tempmm, descA->mb, descA->mb,
-                    &alpha_e, (float *)A_s, descA->mb,
-                              (float *)B_s, descA->mb,
-                    &beta_e,  (float *)C, ldam );
-            if( CUBLAS_STATUS_SUCCESS != status ) {
-                fprintf(stderr, "cublasSgemm failed in the emulated FP8 GEMM: cublas status %d\n", (int)status);
-                HICMA_GPU_TIME_RETURN;
+            if( params_tlr->mx_native ) {
+                /* Native block-scaled GEMM: A and B are encoded in the MX
+                 * format (codes and E8M0 scales of blocks of 32 along their
+                 * columns) into the buffers of the stream, then
+                 * C -= fl(A) * fl(B)^T accumulates in FP32 */
+                if( 0 != hicma_mx_gemm( stream_found->mx_gemm, tempmm, descA->mb, descA->mb, -1.0f,
+                            A, A_size, descA->mb, B, B_size, descA->mb,
+                            1.0f, (float *)C, ldam, cuda_stream->cuda_stream ) ) {
+                    fprintf(stderr, "Native MX GEMM failed: %d %d %d\n", m, n, k);
+                    HICMA_GPU_TIME_RETURN;
+                }
+            } else {
+                /* Emulation: round A and B by value to the format of the tier
+                 * and run the GEMM in FP32 */
+                hicma_parsec_lp_emulate_operand( params_tlr, A_size,
+                        tempmm, descA->mb, A, descA->mb, (float *)A_s, descA->mb,
+                        stream_found->fp8_scale, cuda_stream->cuda_stream );
+                hicma_parsec_lp_emulate_operand( params_tlr, B_size,
+                        descA->mb, descA->mb, B, descA->mb, (float *)B_s, descA->mb,
+                        stream_found->fp8_scale + 4, cuda_stream->cuda_stream );
+                float alpha_e = -1.0f, beta_e = 1.0f;
+                status = cublasSgemm( handle, CUBLAS_OP_N, CUBLAS_OP_T,
+                        tempmm, descA->mb, descA->mb,
+                        &alpha_e, (float *)A_s, descA->mb,
+                                  (float *)B_s, descA->mb,
+                        &beta_e,  (float *)C, ldam );
+                if( CUBLAS_STATUS_SUCCESS != status ) {
+                    fprintf(stderr, "cublasSgemm failed in the emulated FP8 GEMM: cublas status %d\n", (int)status);
+                    HICMA_GPU_TIME_RETURN;
+                }
             }
         } else {
 
@@ -3983,7 +3997,7 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
         if( use_padded_fp8 ) {
             sub_float_from_float_ld_GPU(tempmm, descA->mb, C_s, fp8_ld, C, ldam, cuda_stream->cuda_stream);
         }
-        } /* !lp_emulated */
+        } /* !lp_emulated && !mx_native */
 
         //printf("FP8_GEMM %d %d %d\n", m, n, k);
 
@@ -4368,37 +4382,43 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
             HICMA_GPU_TIME_RETURN;
         }
 
-        if( params_tlr->lp_emulated ) {
-            /* Emulation: round A and B by value to the format of the tier and
-             * run the GEMM in FP32 */
+        if( params_tlr->lp_emulated || params_tlr->mx_native ) {
+            const int A_size = (DENSE_DP == Aprecision) ? (int)sizeof(double) : (int)sizeof(float);
+            const int B_size = (DENSE_DP == Bprecision) ? (int)sizeof(double) : (int)sizeof(float);
+            /* An FP64 C takes the product through C_s; an FP32 C is updated in place */
+            const int C_is_dp = (DENSE_DP == params_tlr->decisions[idx_C]);
+            const float alpha_lp = C_is_dp ? 1.0f : -1.0f, beta_lp = C_is_dp ? 0.0f : 1.0f;
+            float *C_lp = C_is_dp ? (float *)C_s : (float *)C;
             hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
-            hicma_parsec_lp_emulate_operand( params_tlr,
-                    (DENSE_DP == Aprecision) ? (int)sizeof(double) : (int)sizeof(float),
-                    tempmm, descA->mb, A, ldam, (float *)A_s, ldam,
-                    stream_found->fp8_scale, cuda_stream->cuda_stream );
             hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
-            hicma_parsec_lp_emulate_operand( params_tlr,
-                    (DENSE_DP == Bprecision) ? (int)sizeof(double) : (int)sizeof(float),
-                    tempnn, descA->mb, B, ldan, (float *)B_s, ldan,
-                    stream_found->fp8_scale + 4, cuda_stream->cuda_stream );
-            if( DENSE_DP == params_tlr->decisions[idx_C] ) {
-                float alpha_e = 1.0f, beta_e = 0.0f;
-                status = cublasSgemm( handle, CUBLAS_OP_N, CUBLAS_OP_T,
-                        tempmm, tempnn, descA->mb,
-                        &alpha_e, (float *)A_s, ldam, (float *)B_s, ldan,
-                        &beta_e,  (float *)C_s, ldam );
+            if( params_tlr->mx_native ) {
+                /* Native block-scaled GEMM on A and B encoded in the MX format
+                 * into the buffers of the stream, FP32 accumulation */
+                if( 0 != hicma_mx_gemm( stream_found->mx_gemm, tempmm, tempnn, descA->mb, alpha_lp,
+                            A, A_size, ldam, B, B_size, ldan,
+                            beta_lp, C_lp, ldam, cuda_stream->cuda_stream ) ) {
+                    fprintf(stderr, "Native MX GEMM failed: %d %d %d\n", m, n, k);
+                    HICMA_GPU_TIME_RETURN;
+                }
             } else {
-                float alpha_e = -1.0f, beta_e = 1.0f;
+                /* Emulation: round A and B by value to the format of the tier
+                 * and run the GEMM in FP32 */
+                hicma_parsec_lp_emulate_operand( params_tlr, A_size,
+                        tempmm, descA->mb, A, ldam, (float *)A_s, ldam,
+                        stream_found->fp8_scale, cuda_stream->cuda_stream );
+                hicma_parsec_lp_emulate_operand( params_tlr, B_size,
+                        tempnn, descA->mb, B, ldan, (float *)B_s, ldan,
+                        stream_found->fp8_scale + 4, cuda_stream->cuda_stream );
                 status = cublasSgemm( handle, CUBLAS_OP_N, CUBLAS_OP_T,
                         tempmm, tempnn, descA->mb,
-                        &alpha_e, (float *)A_s, ldam, (float *)B_s, ldan,
-                        &beta_e,  (float *)C, ldam );
+                        &alpha_lp, (float *)A_s, ldam, (float *)B_s, ldan,
+                        &beta_lp,  C_lp, ldam );
+                if( CUBLAS_STATUS_SUCCESS != status ) {
+                    fprintf(stderr, "cublasSgemm failed in the emulated FP8 GEMM: cublas status %d\n", (int)status);
+                    HICMA_GPU_TIME_RETURN;
+                }
             }
-            if( CUBLAS_STATUS_SUCCESS != status ) {
-                fprintf(stderr, "cublasSgemm failed in the emulated FP8 GEMM: cublas status %d\n", (int)status);
-                HICMA_GPU_TIME_RETURN;
-            }
-            if( DENSE_DP == params_tlr->decisions[idx_C] ) {
+            if( C_is_dp ) {
                 sub_float_from_double_GPU(tempmm, tempnn, C_s, C, cuda_stream->cuda_stream);
             } else {
                 params_tlr->decisions[idx_C] = DENSE_SP;
@@ -4456,7 +4476,7 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
             }
             params_tlr->decisions[idx_C] = DENSE_SP;
         }
-        } /* !lp_emulated */
+        } /* !lp_emulated && !mx_native */
 #endif
 
     //} else if( DENSE_FP4 == new_decision ){

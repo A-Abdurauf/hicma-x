@@ -1,0 +1,298 @@
+/**
+ * @copyright (c) 2026     King Abdullah University of Science and Technology (KAUST).
+ *                         All rights reserved.
+ *
+ * @file testing_mx_native.cu
+ * @brief Native block-scaled GEMMs of the MX formats (hicma_mx_gemm) on one
+ *        GPU of compute capability 10.0, against their emulation:
+ *        cublasSgemm on the output of hicma_mx_quantize_GPU. The two multiply
+ *        the same values and differ by the order of the FP32 accumulation.
+ *
+ *        Every format is run with every kernel that has it (cuBLASLt for
+ *        mxfp8, CUTLASS in HICMA_PARSEC_MX_CUTLASS builds), on full tiles and
+ *        on the edge tiles of a Cholesky trailing update, from FP64, FP32 and
+ *        FP16 sources.
+ *
+ * Usage: testing_mx_native [--time [N]] [--seed S] [--scale_rule R]
+ *   --time        also time the GEMMs of an N x N x N tile (default 2048 and 4096)
+ *   --scale_rule  0 (default, OCP rule) or 1 (no saturation): see hicma_mx_set_scale_rule
+ */
+#include <cuda_runtime_api.h>
+#include <cuda_fp16.h>
+#include <cublas_v2.h>
+#include <cublasLt.h>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cstdint>
+#include <chrono>
+#include <vector>
+#include "hicma_parsec_mx.h"
+
+#define CUDA_OK(call) do {                                                  \
+        cudaError_t err_ = (call);                                          \
+        if( cudaSuccess != err_ ) {                                         \
+            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, cudaGetErrorString(err_)); \
+            exit(2);                                                        \
+        }                                                                   \
+    } while(0)
+
+#define BLAS_OK(call) do {                                                  \
+        cublasStatus_t st_ = (call);                                        \
+        if( CUBLAS_STATUS_SUCCESS != st_ ) {                                \
+            fprintf(stderr, "%s:%d: cublas status %d\n", __FILE__, __LINE__, (int)st_); \
+            exit(2);                                                        \
+        }                                                                   \
+    } while(0)
+
+static int nb_failed = 0;
+
+static uint64_t rng_state = 0x9E3779B97F4A7C15ull;
+static double urand(void)
+{
+    rng_state ^= rng_state << 13; rng_state ^= rng_state >> 7; rng_state ^= rng_state << 17;
+    return (double)(rng_state >> 11) / 9007199254740992.0;
+}
+
+/**
+ * An nrows x ncols operand, column major, whose magnitude changes with the
+ * row and the block of 32 columns over 24 binades, and within a block over 4:
+ * a GEMM that misplaces a scale or a code is wrong by orders of magnitude.
+ */
+static std::vector<double> operand(int nrows, int ncols)
+{
+    std::vector<double> X((size_t)nrows * ncols);
+    for( int i = 0; i < nrows; i++ ) {
+        for( int c0 = 0; c0 < ncols; c0 += HICMA_MX_BLOCK ) {
+            const int e = (int)floor(urand() * 25.0) - 12;
+            for( int j = c0; j < c0 + HICMA_MX_BLOCK && j < ncols; j++ ) {
+                const double v = ldexp((0.5 + 0.5 * urand()) * ldexp(1.0, -(int)(urand() * 4.0)), e);
+                X[(size_t)j * nrows + i] = (urand() < 0.5) ? -v : v;
+            }
+        }
+    }
+    return X;
+}
+
+/** Upload X with entries of elem_size bytes (8, 4 or 2) */
+static void *upload(const std::vector<double> &X, int elem_size)
+{
+    void *d = NULL;
+    CUDA_OK(cudaMalloc(&d, X.size() * elem_size));
+    if( 8 == elem_size ) {
+        CUDA_OK(cudaMemcpy(d, X.data(), X.size() * 8, cudaMemcpyHostToDevice));
+    } else if( 4 == elem_size ) {
+        std::vector<float> f(X.begin(), X.end());
+        CUDA_OK(cudaMemcpy(d, f.data(), f.size() * 4, cudaMemcpyHostToDevice));
+    } else {
+        std::vector<__half> h(X.size());
+        for( size_t i = 0; i < X.size(); i++ ) h[i] = __float2half((float)X[i]);
+        CUDA_OK(cudaMemcpy(d, h.data(), h.size() * 2, cudaMemcpyHostToDevice));
+    }
+    return d;
+}
+
+/**
+ * C(m x n, ldc) = C0 - A B^T natively and emulated; the rows of C past m must
+ * stay as they were.
+ */
+static void check_gemm(cublasHandle_t cb, cudaStream_t stream, hicma_mx_gemm_t *plan,
+        int format, int backend, int m, int n, int k, int ldc, int a_size, int b_size)
+{
+    const std::vector<double> A = operand(m, k), B = operand(n, k);
+    std::vector<float> C0((size_t)ldc * n);
+    for( float &c : C0 ) c = (float)(urand() - 0.5);
+
+    void *dA = upload(A, a_size), *dB = upload(B, b_size);
+    float *dAq, *dBq, *dCn, *dCe;
+    CUDA_OK(cudaMalloc((void **)&dAq, A.size() * 4));
+    CUDA_OK(cudaMalloc((void **)&dBq, B.size() * 4));
+    CUDA_OK(cudaMalloc((void **)&dCn, C0.size() * 4));
+    CUDA_OK(cudaMalloc((void **)&dCe, C0.size() * 4));
+    CUDA_OK(cudaMemcpy(dCn, C0.data(), C0.size() * 4, cudaMemcpyHostToDevice));
+    CUDA_OK(cudaMemcpy(dCe, C0.data(), C0.size() * 4, cudaMemcpyHostToDevice));
+
+    /* Emulation */
+    hicma_mx_quantize_GPU(format, a_size, m, k, dA, m, dAq, m, stream);
+    hicma_mx_quantize_GPU(format, b_size, n, k, dB, n, dBq, n, stream);
+    const float alpha = -1.0f, beta = 1.0f;
+    BLAS_OK(cublasSgemm(cb, CUBLAS_OP_N, CUBLAS_OP_T, m, n, k, &alpha, dAq, m, dBq, n, &beta, dCe, ldc));
+
+    /* Native */
+    const int rc = hicma_mx_gemm(plan, m, n, k, alpha, dA, a_size, m, dB, b_size, n, beta, dCn, ldc, stream);
+    CUDA_OK(cudaStreamSynchronize(stream));
+
+    std::vector<float> Cn(C0.size()), Ce(C0.size());
+    CUDA_OK(cudaMemcpy(Cn.data(), dCn, C0.size() * 4, cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(Ce.data(), dCe, C0.size() * 4, cudaMemcpyDeviceToHost));
+    double diff = 0.0, prod = 0.0;
+    bool pad_ok = true;
+    for( int j = 0; j < n; j++ ) {
+        for( int i = 0; i < ldc; i++ ) {
+            const size_t l = (size_t)j * ldc + i;
+            if( i < m ) {
+                const double d = (double)Cn[l] - Ce[l], p = (double)Ce[l] - C0[l];
+                diff += d * d; prod += p * p;
+            } else if( Cn[l] != C0[l] ) {
+                pad_ok = false;
+            }
+        }
+    }
+    /* FP32 accumulation of k products in two orders */
+    const double err = sqrt(diff / prod);
+    const bool ok = (0 == rc) && pad_ok && err <= 1.0e-5;
+    printf("%-4s %-10s %-8s m=%-5d n=%-5d k=%-5d ldc=%-5d A:%d B:%d bytes  ||native-emulated||/||A B^T|| = %.3e%s%s\n",
+            ok ? "PASS" : "FAIL", hicma_mx_formats[format].name, hicma_mx_gemm_backend_name(backend),
+            m, n, k, ldc, a_size, b_size, err, 0 == rc ? "" : "  (GEMM failed)", pad_ok ? "" : "  (wrote past the rows of C)");
+    if( !ok ) nb_failed++;
+
+    cudaFree(dA); cudaFree(dB); cudaFree(dAq); cudaFree(dBq); cudaFree(dCn); cudaFree(dCe);
+}
+
+/* ---- Timing ---- */
+
+template <class F>
+static double time_ms(cudaStream_t stream, F &&f)
+{
+    f();                                   /* Warm up */
+    CUDA_OK(cudaStreamSynchronize(stream));
+    const int reps = 10;
+    const auto t0 = std::chrono::steady_clock::now();
+    for( int r = 0; r < reps; r++ ) f();
+    CUDA_OK(cudaStreamSynchronize(stream));
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / reps;
+}
+
+static void report_time(const char *what, int n, double ms)
+{
+    printf("  %-44s %9.3f ms  %8.1f Tflop/s\n", what, ms, 2.0 * n * (double)n * n / (ms * 1.0e-3) / 1.0e12);
+}
+
+/** Times of the tiers of the dense GEMM on an n x n x n tile, FP32 operands in, FP32 C */
+static void time_gemms(cublasHandle_t cb, cudaStream_t stream, int n, int cc_major, int cc_minor)
+{
+    printf("\nTiming, C(%d x %d) -= A B^T, k = %d, FP32 operands and FP32 C, mean of 10:\n", n, n, n);
+    const std::vector<double> A = operand(n, n), B = operand(n, n);
+    float *dA = (float *)upload(A, 4), *dB = (float *)upload(B, 4), *dC;
+    __half *hA = (__half *)upload(A, 2), *hB = (__half *)upload(B, 2);
+    CUDA_OK(cudaMalloc((void **)&dC, (size_t)n * n * 4));
+    CUDA_OK(cudaMemset(dC, 0, (size_t)n * n * 4));
+    const float alpha = -1.0f, beta = 1.0f;
+
+    report_time("FP64 cublasDgemm", n, [&] {
+            double *gA = (double *)upload(A, 8), *gB = (double *)upload(B, 8), *gC;
+            CUDA_OK(cudaMalloc((void **)&gC, (size_t)n * n * 8));
+            CUDA_OK(cudaMemset(gC, 0, (size_t)n * n * 8));
+            const double da = -1.0, db = 1.0;
+            const double ms = time_ms(stream, [&] {
+                    BLAS_OK(cublasDgemm(cb, CUBLAS_OP_N, CUBLAS_OP_T, n, n, n, &da, gA, n, gB, n, &db, gC, n)); });
+            cudaFree(gA); cudaFree(gB); cudaFree(gC);
+            return ms; }());
+    report_time("FP32 cublasSgemm", n, time_ms(stream, [&] {
+            BLAS_OK(cublasSgemm(cb, CUBLAS_OP_N, CUBLAS_OP_T, n, n, n, &alpha, dA, n, dB, n, &beta, dC, n)); }));
+    report_time("FP16 cublasGemmEx (FP16 operands ready)", n, time_ms(stream, [&] {
+            BLAS_OK(cublasGemmEx(cb, CUBLAS_OP_N, CUBLAS_OP_T, n, n, n, &alpha, hA, CUDA_R_16F, n, hB, CUDA_R_16F, n,
+                        &beta, dC, CUDA_R_32F, n, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT)); }));
+
+    for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_CUTLASS; b++ ) {
+            if( b != hicma_mx_gemm_backend(f, b, cc_major, cc_minor) ) continue;
+            hicma_mx_gemm_t *plan;
+            if( 0 != hicma_mx_gemm_create(&plan, f, b, n, n) ) { nb_failed++; continue; }
+            char what[96];
+            hicma_mx_gemm_set_operand(plan, 0, 4, n, n, dA, n, stream);
+            hicma_mx_gemm_set_operand(plan, 1, 4, n, n, dB, n, stream);
+            snprintf(what, sizeof(what), "%s %s, GEMM alone", hicma_mx_formats[f].name, hicma_mx_gemm_backend_name(b));
+            report_time(what, n, time_ms(stream, [&] { hicma_mx_gemm_run(plan, alpha, beta, dC, n, stream); }));
+            snprintf(what, sizeof(what), "%s %s, encode A and B + GEMM", hicma_mx_formats[f].name, hicma_mx_gemm_backend_name(b));
+            report_time(what, n, time_ms(stream, [&] {
+                    hicma_mx_gemm(plan, n, n, n, alpha, dA, 4, n, dB, 4, n, beta, dC, n, stream); }));
+            CUDA_OK(cudaStreamSynchronize(stream));
+            hicma_mx_gemm_destroy(plan);
+        }
+    }
+    cudaFree(dA); cudaFree(dB); cudaFree(dC); cudaFree(hA); cudaFree(hB);
+}
+
+int main(int argc, char **argv)
+{
+    bool timing = false;
+    int time_n = 0;
+    for( int i = 1; i < argc; i++ ) {
+        if( 0 == strcmp(argv[i], "--time") ) {
+            timing = true;
+            if( i + 1 < argc && argv[i + 1][0] != '-' ) time_n = atoi(argv[++i]);
+        } else if( 0 == strcmp(argv[i], "--scale_rule") && i + 1 < argc ) {
+            hicma_mx_set_scale_rule(atoi(argv[++i]));
+        } else if( 0 == strcmp(argv[i], "--seed") && i + 1 < argc ) {
+            rng_state ^= (uint64_t)atoll(argv[++i]) * 0x2545F4914F6CDD1Dull;
+        } else {
+            fprintf(stderr, "Usage: %s [--time [N]] [--seed S] [--scale_rule R]\n", argv[0]);
+            return 2;
+        }
+    }
+
+    cudaDeviceProp prop;
+    CUDA_OK(cudaGetDeviceProperties(&prop, 0));
+    printf("GPU 0: %s, compute capability %d.%d\n", prop.name, prop.major, prop.minor);
+
+    int nb_kernels = 0;
+    for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+        printf("%-10s native kernels:", hicma_mx_formats[f].name);
+        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_CUTLASS; b++ ) {
+            if( b == hicma_mx_gemm_backend(f, b, prop.major, prop.minor) ) {
+                printf(" %s", hicma_mx_gemm_backend_name(b));
+                nb_kernels++;
+            }
+        }
+        printf("%s\n", 0 == hicma_mx_gemm_backend(f, HICMA_MX_BACKEND_AUTO, prop.major, prop.minor) ? " none" : "");
+    }
+    if( 0 == nb_kernels ) {
+        printf("SKIPPED: no native MX GEMM on this device or in this build\n");
+        return 0;
+    }
+
+    cudaStream_t stream;
+    CUDA_OK(cudaStreamCreate(&stream));
+    cublasHandle_t cb;
+    BLAS_OK(cublasCreate(&cb));
+    BLAS_OK(cublasSetStream(cb, stream));
+
+    /* Tiles of mb = 1024 (full, last row, last column, corner), a tile size
+     * that is no multiple of 128, and a small one; {m, n, k, ldc} */
+    const int cases[][4] = {
+        { 1024, 1024, 1024, 1024 }, {  384, 1024, 1024, 1024 }, {  384,  384, 1024, 1024 },
+        { 1024,  200, 1024, 1024 }, { 1000, 1000, 1000, 1000 }, {  520, 1000, 1000, 1000 },
+        { 2048, 2048, 2048, 2048 }, {  100,   60,   40,  100 },
+    };
+    const int sizes[][2] = { {8, 8}, {4, 4}, {8, 4}, {2, 4} };   /* Bytes of the entries of A and B */
+    for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_CUTLASS; b++ ) {
+            if( b != hicma_mx_gemm_backend(f, b, prop.major, prop.minor) ) continue;
+            hicma_mx_gemm_t *plan;
+            /* One state for every shape, as a stream of the factorization has */
+            if( 0 != hicma_mx_gemm_create(&plan, f, b, 2048, 2048) ) { nb_failed++; continue; }
+            int ic = 0;
+            for( const auto &c : cases ) {
+                const int *sz = sizes[ic++ % 4];
+                check_gemm(cb, stream, plan, f, b, c[0], c[1], c[2], c[3], sz[0], sz[1]);
+            }
+            hicma_mx_gemm_destroy(plan);
+        }
+    }
+
+    if( timing ) {
+        if( time_n > 0 ) {
+            time_gemms(cb, stream, time_n, prop.major, prop.minor);
+        } else {
+            time_gemms(cb, stream, 2048, prop.major, prop.minor);
+            time_gemms(cb, stream, 4096, prop.major, prop.minor);
+        }
+    }
+
+    cublasDestroy(cb);
+    cudaStreamDestroy(stream);
+    printf("\n%s: %d failed\n", 0 == nb_failed ? "ALL PASSED" : "FAILED", nb_failed);
+    return 0 == nb_failed ? 0 : 1;
+}
