@@ -539,6 +539,11 @@ int hicma_parsec_potrf( parsec_context_t *parsec,
             fprintf(stderr, GRN"Number_of_GEMMs: DENSE_DP= %lu DENSE_SP= %lu DENSE_HP= %lu DENSE_FP8= %lu LOW_RANK_DP= %lu LOW_RANK_SP= %lu Number_of_Datatype_Conversions= %lu\n"RESET,
                     params->nb_gemms[DENSE_DP*counter_stride], params->nb_gemms[DENSE_SP*counter_stride], params->nb_gemms[DENSE_HP*counter_stride],
                     params->nb_gemms[DENSE_FP8*counter_stride], params->nb_gemms[LOW_RANK_DP*counter_stride], params->nb_gemms[LOW_RANK_SP*counter_stride], params->nb_datatype_conversions[0]);
+            if( 0 != params->mx_backend_sp ) {
+                fprintf(stderr, GRN"DENSE_SP GEMMs: format= %s executed= native kernel= %s\n"RESET, hicma_mx_formats[params->mx_format_sp].name,
+                        HICMA_MX_BACKEND_TF32 == params->mx_backend_sp ? "cublasGemmEx_TF32"
+                            : HICMA_MX_BACKEND_CUTLASS == params->mx_backend_sp ? "cutlass_block_scaled" : "cublasLtMatmul");
+            }
             if( 0 != params->mx_backend_hp ) {
                 fprintf(stderr, GRN"DENSE_HP GEMMs: format= %s executed= native kernel= %s\n"RESET, hicma_mx_formats[params->mx_format_hp].name,
                         HICMA_MX_BACKEND_TF32 == params->mx_backend_hp ? "cublasGemmEx_TF32"

@@ -665,6 +665,9 @@ typedef struct hicma_parsec_params_s {
     char *mx_format_hp_name;  /**< --mx_format_hp (experiment): MX format the GEMMs of the FP16 tier run in, natively; their decisions do not change */
     int mx_format_hp;         /**< hicma_mx_format_t of --mx_format_hp, HICMA_MX_NONE without */
     int mx_backend_hp;        /**< Kernel of the GEMMs of the FP16 tier in mx_format_hp, 0 without */
+    char *mx_format_sp_name;  /**< --mx_format_sp (experiment): the same for the GEMMs of the FP32 tier */
+    int mx_format_sp;         /**< hicma_mx_format_t of --mx_format_sp, HICMA_MX_NONE without */
+    int mx_backend_sp;        /**< Kernel of the GEMMs of the FP32 tier in mx_format_sp, 0 without */
     double mx_lp_eps;         /**< --mx_lp_eps (experiment): unit roundoff the decisions use for the FP8 tier instead of that of --mx_format; 0: not set */
 
     /* ========================================================================
@@ -999,6 +1002,7 @@ typedef struct parsec_potrf_stream_workspace_s {
     float *fp8_scale;                       /**< Device, 8 floats: A {amax, s, 1/s, -}, B {amax, s, 1/s, -} */
     hicma_mx_gemm_t *mx_gemm;               /**< Native MX GEMMs (mx_native): operand buffers and kernel handles */
     hicma_mx_gemm_t *mx_gemm_hp;            /**< The same for the GEMMs of the FP16 tier (--mx_format_hp), NULL without */
+    hicma_mx_gemm_t *mx_gemm_sp;            /**< The same for the GEMMs of the FP32 tier (--mx_format_sp), NULL without */
 #endif
 
 } parsec_potrf_stream_workspace_t;
