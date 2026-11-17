@@ -229,7 +229,8 @@ static inline size_t hicma_mx_native_scale_bytes(int nrows, int ldk)
  *   i.e. tiles of 128 rows by 4 blocks, K-tiles first.
  *
  * @param[in] ldk  Columns of codes: hicma_mx_native_ld(ncols)
- * @param[out] codes   hicma_mx_native_code_bytes(format, nrows, ldk) bytes
+ * @param[out] codes   hicma_mx_native_code_bytes(format, nrows, ldk) bytes, at
+ *                     an address that is a multiple of 8 (16 for the GEMMs)
  * @param[out] scales  hicma_mx_native_scale_bytes(nrows, ldk) bytes; the rows
  *                     past nrows are not written
  */

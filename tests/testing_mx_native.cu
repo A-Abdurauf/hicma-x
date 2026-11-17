@@ -150,6 +150,67 @@ static void check_gemm(cublasHandle_t cb, cudaStream_t stream, hicma_mx_gemm_t *
     cudaFree(dA); cudaFree(dB); cudaFree(dAq); cudaFree(dBq); cudaFree(dCn); cudaFree(dCe);
 }
 
+/**
+ * The native encoding (packed codes, SM100 layout of the scales) against
+ * hicma_mx_encode_GPU (one code per byte, scales by row), bit for bit. Needs
+ * no block-scaled tensor cores.
+ */
+static void check_encode(cudaStream_t stream, int format, int nrows, int ncols, int elem_size, int rule)
+{
+    std::vector<double> X = operand(nrows, ncols);
+    /* A block of zeros, zeros, and entries at and above fmax times the OCP
+     * scale of their block: ties, the top of the format, saturation */
+    for( int j = 0; j < HICMA_MX_BLOCK && j < ncols; j++ ) X[(size_t)j * nrows + 1 % nrows] = 0.0;
+    for( int i = 0; i < nrows; i += 7 ) X[(size_t)(i % ncols) * nrows + i] = 0.0;
+    for( int i = 2; i < nrows; i += 5 ) {
+        const int j = (i * 13) % ncols;
+        const double v[] = { 1.75, 1.875, 1.9375, 1.999, 1.5, 1.0, 1.0625, 1.8125 };
+        X[(size_t)j * nrows + i] = ldexp(v[i % 8], 14) * ((i % 3) ? 1.0 : -1.0);
+    }
+    hicma_mx_set_scale_rule(rule);
+    void *dX = upload(X, elem_size);
+    const int bits = hicma_mx_elem_bits(format);
+    const int ld32 = hicma_mx_ld(ncols), ldk = hicma_mx_native_ld(ncols);
+    const int nb32 = ld32 / HICMA_MX_BLOCK, nblk = ldk / HICMA_MX_BLOCK;
+    const size_t nc_bytes = hicma_mx_native_code_bytes(format, nrows, ldk), ns_bytes = hicma_mx_native_scale_bytes(nrows, ldk);
+    uint8_t *c0, *s0, *c1, *s1;
+    CUDA_OK(cudaMalloc((void **)&c0, (size_t)nrows * ld32)); CUDA_OK(cudaMalloc((void **)&s0, (size_t)nrows * nb32));
+    CUDA_OK(cudaMalloc((void **)&c1, nc_bytes)); CUDA_OK(cudaMalloc((void **)&s1, ns_bytes));
+    CUDA_OK(cudaMemset(c1, 0xAA, nc_bytes)); CUDA_OK(cudaMemset(s1, 0, ns_bytes));
+    hicma_mx_encode_GPU(format, elem_size, nrows, ncols, dX, nrows, c0, ld32, s0, stream);
+    hicma_mx_encode_native_GPU(format, elem_size, nrows, ncols, dX, nrows, c1, ldk, s1, stream);
+    CUDA_OK(cudaStreamSynchronize(stream));
+    std::vector<uint8_t> hc0((size_t)nrows * ld32), hs0((size_t)nrows * nb32), hc1(nc_bytes), hs1(ns_bytes);
+    CUDA_OK(cudaMemcpy(hc0.data(), c0, hc0.size(), cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(hs0.data(), s0, hs0.size(), cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(hc1.data(), c1, hc1.size(), cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(hs1.data(), s1, hs1.size(), cudaMemcpyDeviceToHost));
+
+    size_t bad_codes = 0, bad_scales = 0, bad_pad = 0;
+    const size_t rowbytes = (size_t)ldk / 8 * bits;
+    for( int i = 0; i < nrows; i++ ) {
+        for( int j = 0; j < ldk; j++ ) {
+            const size_t bit = (size_t)j * bits;
+            const uint8_t *q = &hc1[rowbytes * i + bit / 8];
+            unsigned v = q[0] >> (bit % 8);
+            if( bit % 8 + bits > 8 ) v |= (unsigned)q[1] << (8 - bit % 8);
+            v &= (1u << bits) - 1u;
+            if( j < ncols ) { if( v != hc0[(size_t)i * ld32 + j] ) bad_codes++; }
+            else if( 0 != v ) bad_pad++;
+        }
+        for( int b = 0; b < nb32; b++ ) {
+            const size_t off = ((size_t)(b / 4) + (size_t)(i / 128) * (nblk / 4)) * 512
+                + (i % 32) * 16 + ((i % 128) / 32) * 4 + b % 4;
+            if( hs1[off] != hs0[(size_t)i * nb32 + b] ) bad_scales++;
+        }
+    }
+    const bool ok = 0 == bad_codes && 0 == bad_scales && 0 == bad_pad;
+    printf("%-4s %-10s encode   %d x %d, %d-byte entries, scale rule %d: %zu codes, %zu scales, %zu padding codes differ\n",
+            ok ? "PASS" : "FAIL", hicma_mx_formats[format].name, nrows, ncols, elem_size, rule, bad_codes, bad_scales, bad_pad);
+    if( !ok ) nb_failed++;
+    cudaFree(dX); cudaFree(c0); cudaFree(s0); cudaFree(c1); cudaFree(s1);
+}
+
 /* ---- Timing ---- */
 
 template <class F>
@@ -219,12 +280,14 @@ int main(int argc, char **argv)
 {
     bool timing = false;
     int time_n = 0;
+    int scale_rule = HICMA_MX_SCALE_OCP;
     for( int i = 1; i < argc; i++ ) {
         if( 0 == strcmp(argv[i], "--time") ) {
             timing = true;
             if( i + 1 < argc && argv[i + 1][0] != '-' ) time_n = atoi(argv[++i]);
         } else if( 0 == strcmp(argv[i], "--scale_rule") && i + 1 < argc ) {
-            hicma_mx_set_scale_rule(atoi(argv[++i]));
+            scale_rule = atoi(argv[++i]);
+            hicma_mx_set_scale_rule(scale_rule);
         } else if( 0 == strcmp(argv[i], "--seed") && i + 1 < argc ) {
             rng_state ^= (uint64_t)atoll(argv[++i]) * 0x2545F4914F6CDD1Dull;
         } else {
@@ -233,9 +296,21 @@ int main(int argc, char **argv)
         }
     }
 
+    cudaStream_t stream;
+    CUDA_OK(cudaStreamCreate(&stream));
     cudaDeviceProp prop;
     CUDA_OK(cudaGetDeviceProperties(&prop, 0));
     printf("GPU 0: %s, compute capability %d.%d\n", prop.name, prop.major, prop.minor);
+
+    /* Native encoding, on any GPU */
+    for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+        for( int rule = HICMA_MX_SCALE_OCP; rule <= HICMA_MX_SCALE_NOSAT; rule++ ) {
+            check_encode(stream, f, 1000, 1000, 8, rule);
+            check_encode(stream, f, 384, 1024, 4, rule);
+            check_encode(stream, f, 300, 200, 2, rule);
+        }
+    }
+    hicma_mx_set_scale_rule(scale_rule);
 
     int nb_kernels = 0;
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
@@ -253,8 +328,6 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    cudaStream_t stream;
-    CUDA_OK(cudaStreamCreate(&stream));
     cublasHandle_t cb;
     BLAS_OK(cublasCreate(&cb));
     BLAS_OK(cublasSetStream(cb, stream));
