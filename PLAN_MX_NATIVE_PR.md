@@ -15,18 +15,20 @@ Status of each item is one of **done**, **running**, **to do**, **decision**
 | `mx-formats` builds on GB200 (CUDA 13.1, `sm_100a`, gcc 14, OpenBLAS, CUTLASS) | done, `scripts/install_gb200.sh` |
 | Native kernels: `mxfp8` through cuBLASLt (E4M3 + `VEC32_UE8M0`), all four formats through CUTLASS SM100 | done, `src/core/hicma_parsec_mx_gemm.cu`, `hicma_parsec_mx_cutlass.cu` |
 | Kernel-level identity, native vs `hicma_mx_quantize_GPU` + `cublasSgemm` | done, 40/40 in `tests/testing_mx_native`, worst 7.8e-07 |
-| Native path wired into both GEMM routines (OFFLINE kind 8, ONLINE kind 10) | done, uncommitted |
+| Native path wired into both GEMM routines (OFFLINE kind 8, ONLINE kind 10) | done |
 | Factorization-level identity, native vs emulated, N = 143360 (campaign A, 54 runs, and 20 with the other scale rule) | done: `info` equal in 15 of 16 pairs (one column apart in the other), GEMM counts in 15 of 16 |
-| The same with residuals, N = 40960 with `--check` (campaigns B1, B2) | running |
-| Intermittent segfault in the GPU warmup on aarch64 (PaRSEC lazy class init) | workaround done in `potrf_L_warmup.jdf`: 54 of 54 runs clean since (3 crashes in about 50 runs before); upstream PaRSEC report to do |
+| The same with residuals, N = 40960 with `--check` (campaigns B1 in 3D, B2 in 2D, 134 runs) | done: 36 pairs, every format, residuals within 0.12 %, `info` and GEMM counts equal in all 36 |
+| Scale rule: residuals under both rules, N = 40960 (campaign D) | done, section 4 item 1 |
+| Encode kernel 3 times faster, bit-identical output; 143360 table rerun (campaign E), NB = 4096 (F) | done: MX tiers now at the throughput of FP16, section 4 item 2 |
+| Intermittent segfault in the GPU warmup on aarch64 (PaRSEC lazy class init) | workaround done in `potrf_L_warmup.jdf`: 252 of 252 runs clean since (3 crashes in about 50 runs before); upstream PaRSEC report to do |
 
-Nothing of the native work is committed yet. Figures of campaign A:
+Everything above is committed on `mx-formats`. Figures of all campaigns:
 https://claude.ai/artifact/4yAXD4YdgnLgdTy9YATKMw (private to the author until shared).
 
 ## 2. Gate: what "identical" means
 
-The native path is isolated for upstream only once all of these hold. Gates 1,
-3 and 5 are met, gate 2 is met as reworded below, gate 4 is running.
+The native path is isolated for upstream only once all of these hold. All five
+are met (gate 2 as reworded below).
 
 1. **Kernel.** `tests/testing_mx_native` passes: relative difference to the
    emulation at most 1e-5 on full and edge tiles, FP64/FP32/FP16 sources, every
@@ -43,11 +45,15 @@ The native path is isolated for upstream only once all of these hold. Gates 1,
    1e-2 at 33095 both ways; the sixteenth fails at 92155 native and 92156
    emulated.)
 4. **Residual.** Where `info = 0` and `--check` is affordable (N = 40960), the
-   residuals differ by less than 1 %. (First data point, N = 16384 ONLINE
-   `mxfp8`: 3.056e-06 native, 3.054e-06 emulated.)
+   residuals differ by less than 1 %. (Measured at N = 40960: at most 0.12 %
+   over 36 pairs. 3D sq-exp at 1e-2, 1e-4, 1e-6 for `mxfp8` and `mxfp4`; 2D
+   sq-exp at 1e-4 and 1e-8 for the four formats, per-tile FP8 and unscaled
+   FP8; ONLINE and OFFLINE. The three pairs that lose positive definiteness do
+   so at the same index. `mxfp8` through CUTLASS gives the residual of
+   cuBLASLt to all printed digits in 4 of 4 cases.)
 5. **Robustness.** 20 consecutive runs without a crash (the aarch64 warmup
-   fault showed about once in 15 runs before the workaround). (Measured: the
-   54 runs of campaign A.)
+   fault showed about once in 15 runs before the workaround). (Measured: 252
+   consecutive runs, no crash and no retry.)
 
 If 2 to 4 fail for one format, that format stays emulation-only and is left out
 of the native pull request until explained.
@@ -102,17 +108,39 @@ goes into a pull request description.
    at the same place as per-tile FP8 (92155 against 92152). At 1e-4 nothing
    changes: `info = 0`, same counts within one GEMM, same throughput. So
    clamping is the cause for MXFP8 OFFLINE, and the rule costs nothing we can
-   see at this size. Still to do before choosing: the residuals of both rules
-   at N = 40960 (running, `D_nosat40k.txt` against campaign B1), since the
-   non-clamping rule gives up one bit in the blocks it raises.
-2. **Encoding cost** (to do). In campaign A no low tier makes the
-   factorization faster than leaving those GEMMs in FP16: at 1e-4 ONLINE,
-   140 Tflop/s without a low tier, 119 with MXFP4, 97 with MXFP8, 91 with
-   per-tile FP8, the GPU 92 to 100 % busy throughout. At 4096^3 the MXFP8 GEMM
-   takes 0.07 ms and encoding its two operands 0.5 ms. The kernel does FP64 `frexp`/`ldexp` per
-   element; rewrite it on FP32 bit fields and measure with
-   `testing_mx_native --time`. Encoding once per tile instead of once per GEMM
-   is the storage work of section 7, not this pull request.
+   see at this size.
+   Residuals of both rules at N = 40960, 3D, 1e-2/1e-4/1e-6, both modes
+   (`D_nosat40k.txt` against `B1_3d40k_check.txt`): with the non-clamping rule
+   MXFP8 is within 0.5 % of per-tile FP8 in all 6 cases (up to 52 % above it
+   with the OCP rule). For MXFP8 and the two MXFP6 formats it does not
+   raise the residual in 16 of 18 cases (it lowers it by up to 34 %) and
+   raises it by at most 2.7 % in the other two. For MXFP4 it is mixed: it restores positive definiteness
+   at 1e-2 ONLINE and lowers the residual by 22 % at 1e-4 ONLINE, but raises
+   it by 22 % and 28 % at 1e-4 and 1e-6 OFFLINE, where the 1e-6 run ends at
+   1.14e-06, above the requested accuracy. Unscaled FP8 is the worst choice
+   throughout: it loses positive definiteness in 2 of 10 cases and is 1.1 to
+   27 times less accurate than per-tile FP8 in the others.
+2. **Encoding cost** (first step done; cause of the remaining cost to do).
+   With the first encode kernel no low tier was faster than leaving those
+   GEMMs in FP16 (campaign A at 1e-4 ONLINE: 140 Tflop/s without a low tier,
+   119 with MXFP4, 97 with MXFP8, 91 with per-tile FP8). The kernel stored
+   one byte per element; it now stores 64-bit words, which is 3 times faster
+   and bit-identical (`testing_mx_native` compares the encoders bit for bit).
+   Rewriting the FP64 `frexp`/`ldexp` on bit fields gained nothing. At 4096^3
+   encode of both operands plus the MXFP8 GEMM went from 0.58 ms to 0.25 ms
+   (the GEMM alone is 0.07 ms, FP16 0.12 ms).
+   Campaign E reran the table on that kernel: the MX formats are now within
+   -1.7 % to +1.5 % of the run without a low tier in the 16 valid runs at
+   1e-4 and 1e-6 (1e-4 ONLINE: 140 without, 142 MXFP4, 140 MXFP6, 137 MXFP8).
+   NB = 4096 gives the same picture (117 without, 117 MXFP8, 118 MXFP4).
+   Per-tile FP8 goes through its own conversion kernel and stays 4 to 35 %
+   behind; it should get the same treatment or go through the MX encoder.
+   So the low tier is free now, and still not a gain: moving up to two thirds
+   of the GEMMs to a faster kernel leaves the time unchanged, hence GEMM
+   arithmetic is not what bounds these runs. To do: measure where the time of
+   one GEMM task goes (operand conversions for every tier, the GEMM, PaRSEC
+   per-task overhead) before investing in a faster kernel. Encoding once per
+   tile instead of once per GEMM is the storage work of section 7.
 3. **Builds that are not ours** (to do). Upstream CI is a CPU-only build on
    ubuntu-22.04: build with `-DHICMA_PARSEC_HAVE_CUDA=OFF` and run
    `scripts/test_run.sh`. Also: CUDA without `HICMA_PARSEC_MX_CUTLASS`
@@ -147,17 +175,18 @@ goes into a pull request description.
 | 4 | The A100 tables of `HANDOFF_MX_GB200.md` section 6, rerun on the final code |
 
 Logs stay in `~/mx-runs` on the GB200 node; the tables are produced from them
-by `~/mx-runs/summ.sh`. Single runs are reported as single runs.
+by `~/mx-runs/summ.sh` and `collect.py`. Single runs are reported as single runs.
 
 ## 6. Decisions needed
 
 1. **Emulation upstream?** Recommendation: yes, as pull request 4, after the
    native one. Without it nobody can run an MX format off Blackwell.
 2. **Scale rule** (section 4, item 1): OCP floor rule, cuBLASLt's ceiling
-   rule, or an option. Recommendation: make the non-clamping rule the default
-   and keep the OCP rule as the option, unless the N = 40960 residuals show a
-   cost. It then is no longer the rule the OCP text suggests for the scale,
-   which the documentation should say.
+   rule, or an option. Recommendation after the N = 40960 residuals: make the
+   non-clamping rule the default for MXFP8 and MXFP6 and keep the OCP rule as
+   the option; for MXFP4 the data do not favor either rule. The default then
+   is no longer the rule the OCP text suggests for the scale, which the
+   documentation should say.
 3. **Kind 9**: validate or refuse. Recommendation: refuse in pull request 3.
 4. **Default kernel for `mxfp8`**: cuBLASLt today (0.068 ms against 0.091 ms
    for CUTLASS at 4096^3, and no extra dependency). Recommendation: keep.
@@ -179,10 +208,11 @@ starts before pull request 3 is merged or explicitly parked.
   path is correct and still not useful as is; section 4 item 1 is there to
   find out before the pull request claims anything.
 - **No speedup to claim yet.** The target of the handoff is "faster and less
-  memory at the same accuracy". Today the low tier is slower than FP16 in
-  every valid run of campaign A and stores nothing in MX. Pull request 3 can
-  claim correctness and identity with the emulation, not performance; that
-  needs item 2 of section 4 and the storage work of section 7.
+  memory at the same accuracy". Today the MX tiers run at the throughput of
+  FP16 (campaign E), not above it, and store nothing in MX. Pull request 3
+  can claim correctness, identity with the emulation and no slowdown, not a
+  gain; that needs the measurement of item 2 of section 4 and the storage
+  work of section 7.
 - **No Blackwell in upstream CI.** Pull request 3 can only be tested by us.
   `testing_mx_native` skips itself on other GPUs; `testing_mx_quant` and the
   emulation are what others can run.
