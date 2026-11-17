@@ -3706,6 +3706,29 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
                 &beta,  C,     ldam,
                 params_tlr->decisions_gemm_gpu[n*params_tlr->NT+m]);
     }
+#if HAVE_FP8
+    /* --mx_format_hp (experiment): the GEMMs of the FP16 tier in an MX format,
+     * natively, like those of the FP8 tier below. C stays in FP32. */
+    else if( DENSE_HP == params_tlr->decisions[n*descA->lmt+m] && NULL != stream_found->mx_gemm_hp ) {
+        const uint16_t A_send = params_tlr->decisions_send[k*descA->lmt+m];
+        const uint16_t B_send = params_tlr->decisions_send[k*descA->lmt+n];
+        if( (DENSE_DP != A_send && DENSE_SP != A_send && DENSE_HP != A_send)
+                || (DENSE_DP != B_send && DENSE_SP != B_send && DENSE_HP != B_send) ) {
+            fprintf(stderr, "Precision of A or B is not correct in the MX GEMM of the FP16 tier: %d %d %d: %u %u!\n",
+                    m, n, k, (unsigned)A_send, (unsigned)B_send);
+            HICMA_GPU_TIME_RETURN;
+        }
+        hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+        hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+        if( 0 != hicma_mx_gemm( stream_found->mx_gemm_hp, tempmm, descA->mb, descA->mb, -1.0f,
+                    A, (DENSE_DP == A_send) ? (int)sizeof(double) : (DENSE_SP == A_send) ? (int)sizeof(float) : 2, descA->mb,
+                    B, (DENSE_DP == B_send) ? (int)sizeof(double) : (DENSE_SP == B_send) ? (int)sizeof(float) : 2, descA->mb,
+                    1.0f, (float *)C, ldam, cuda_stream->cuda_stream ) ) {
+            fprintf(stderr, "Native MX GEMM of the FP16 tier failed: %d %d %d\n", m, n, k);
+            HICMA_GPU_TIME_RETURN;
+        }
+    }
+#endif
     /* If hgemm */
     else if( DENSE_HP == params_tlr->decisions[n*descA->lmt+m] ) {
         int tensor_gemm_type = params_tlr->decisions_gemm_gpu[n*params_tlr->NT+m] & MASK_ONLY_FP16;
@@ -4308,6 +4331,32 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
             params_tlr->decisions[idx_C] = DENSE_SP;
         }
 
+#if HAVE_FP8
+    } else if( DENSE_HP == new_decision && NULL != stream_found->mx_gemm_hp ){
+        /* --mx_format_hp (experiment): the GEMMs of the FP16 tier in an MX
+         * format, natively, like those of the FP8 tier below */
+        if( (DENSE_DP != Aprecision && DENSE_SP != Aprecision) || (DENSE_DP != Bprecision && DENSE_SP != Bprecision) ) {
+            fprintf(stderr, "Precision of A or B is not correct in the MX GEMM of the FP16 tier: %d %d %d: %u %u!\n",
+                    m, n, k, (unsigned)Aprecision, (unsigned)Bprecision);
+            HICMA_GPU_TIME_RETURN;
+        }
+        /* An FP64 C takes the product through C_s; an FP32 C is updated in place */
+        const int C_is_dp = (DENSE_DP == params_tlr->decisions[idx_C]);
+        hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+        hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+        if( 0 != hicma_mx_gemm( stream_found->mx_gemm_hp, tempmm, tempnn, descA->mb, C_is_dp ? 1.0f : -1.0f,
+                    A, (DENSE_DP == Aprecision) ? (int)sizeof(double) : (int)sizeof(float), ldam,
+                    B, (DENSE_DP == Bprecision) ? (int)sizeof(double) : (int)sizeof(float), ldan,
+                    C_is_dp ? 0.0f : 1.0f, C_is_dp ? (float *)C_s : (float *)C, ldam, cuda_stream->cuda_stream ) ) {
+            fprintf(stderr, "Native MX GEMM of the FP16 tier failed: %d %d %d\n", m, n, k);
+            HICMA_GPU_TIME_RETURN;
+        }
+        if( C_is_dp ) {
+            sub_float_from_double_GPU(tempmm, tempnn, C_s, C, cuda_stream->cuda_stream);
+        } else {
+            params_tlr->decisions[idx_C] = DENSE_SP;
+        }
+#endif
     } else if( DENSE_HP == new_decision ){
 
         /* Convert datatype, A */

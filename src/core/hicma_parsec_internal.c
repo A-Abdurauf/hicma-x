@@ -335,6 +335,8 @@ static int parse_arguments_parsing(int argc, char **argv, hicma_parsec_params_t 
         {"mx_format", "Format of the GEMMs of the FP8 tier in kinds 8, 9 and 10: none (default, FP8 E4M3 scaled per tile), mxfp8, mxfp6_e2m3, mxfp6_e3m2 or mxfp4 (OCP MX, blocks of 32). The MX formats run natively on GPUs of compute capability 10.0 (mxfp8 through cuBLASLt; the others need a HICMA_PARSEC_MX_CUTLASS build), or emulated on any GPU with --mx_emulate 1", 2, &params->mx_format_name},
         {"mx_scale_rule", "Scale of an MX block of largest magnitude amax: 0 (default) 2^(floor(log2(amax)) - emax), the rule of the OCP specification, entries above fmax times the scale saturate; 1: the smallest power of two for which none saturates", 0, &params->mx_scale_rule},
         {"mx_backend", "Kernel of the native MX GEMMs: auto (default: cublaslt for mxfp8, cutlass for the others), cublaslt or cutlass", 2, &params->mx_backend_name},
+        {"mx_format_hp", "Experiment: run the GEMMs of the FP16 tier of kinds 8 and 10 natively in this MX format (mxfp8, mxfp6_e2m3, mxfp6_e3m2 or mxfp4) instead of FP16. Their decisions stay those of FP16", 2, &params->mx_format_hp_name},
+        {"mx_lp_eps", "Experiment: unit roundoff the decisions use for the FP8 tier, instead of that of --mx_format. 0.0625 keeps the decisions of FP8 E4M3 whatever the format (default 0: not set)", 1, &params->mx_lp_eps},
         {"mx_emulate", "1: run the GEMMs of the FP8 tier as FP32 GEMMs on operands rounded by value to the format, on any GPU; they are still counted as DENSE_FP8 (default 0)", 0, &params->mx_emulate},
         {"arena_pinned_memory", "Use pinned host memory for taskpool arenas when GPUs are enabled", 3, &params->arena_pinned_memory},
         {"adaptive_maxrank", "In -D 6, adaptively set the maxrank used in Cholesky based on the generation", 0, &params->adaptive_maxrank},
@@ -676,6 +678,10 @@ void parse_arguments(int *_argc, char*** _argv, hicma_parsec_params_t *params)
     params->mx_native = 0;                  // Set in setup_parsec(): native MX GEMMs
     params->mx_backend = 0;                 // Set in setup_parsec(): their kernel
     params->fp8_send = 0;                   // Set in setup_parsec(): FP8-tier tiles sent as per-tile-scaled FP8
+    params->mx_format_hp_name = NULL;       // --mx_format_hp (NULL = the FP16 tier runs in FP16)
+    params->mx_format_hp = HICMA_MX_NONE;
+    params->mx_backend_hp = 0;              // Set in setup_parsec()
+    params->mx_lp_eps = 0.0;                // --mx_lp_eps (0 = unit roundoff of the format)
     // TODO: Need to test the overhead and restructure memory allocation strategy
     params->adaptive_memory = 0;            // Enable adaptive memory allocation per tile (1=enabled, 0=disabled)
     params->arena_pinned_memory = 0;         // Use the default arena allocator unless explicitly enabled
@@ -1167,6 +1173,7 @@ parsec_context_t* hicma_parsec_setup_parsec(int argc, char **argv, hicma_parsec_
         }
     }
     params->lp_eps = (HICMA_MX_NONE != params->mx_format) ? hicma_mx_formats[params->mx_format].u : EPS_FP8;
+    if( params->mx_lp_eps > 0.0 ) params->lp_eps = params->mx_lp_eps;
 
     if( HICMA_MX_SCALE_OCP != params->mx_scale_rule && HICMA_MX_SCALE_NOSAT != params->mx_scale_rule ) {
         if( 0 == params->rank ) fprintf(stderr, "--mx_scale_rule %d is not 0 or 1\n", params->mx_scale_rule);
@@ -1208,6 +1215,32 @@ parsec_context_t* hicma_parsec_setup_parsec(int argc, char **argv, hicma_parsec_
         if( mx_backend != mx_backend_max ) mx_backend = 0;
     }
 #endif
+    /* --mx_format_hp: the same for the format of the FP16 tier */
+#if HAVE_FP8
+    if( NULL != params->mx_format_hp_name ) {
+        params->mx_format_hp = hicma_mx_format_from_name(params->mx_format_hp_name);
+        int b = (params->mx_format_hp > HICMA_MX_NONE && params->gpus > 0) ? HICMA_MX_BACKEND_CUTLASS + 1 : 0;
+        for( int d = 0; d < params->gpus && b > 0; d++ ) {
+            struct cudaDeviceProp prop;
+            int bd = 0;
+            if( cudaSuccess == cudaGetDeviceProperties(&prop, d) ) {
+                bd = hicma_mx_gemm_backend(params->mx_format_hp, HICMA_MX_BACKEND_AUTO, prop.major, prop.minor);
+            }
+            if( bd < b ) b = bd;
+        }
+        MPI_Allreduce(MPI_IN_PLACE, &b, 1, MPI_INT, MPI_MIN, MPI_COMM_WORLD);
+        if( b <= 0 || b > HICMA_MX_BACKEND_CUTLASS || params->mx_emulate
+                || (HICMA_MX_BACKEND_CUTLASS == b && 0 != params->NB % 4) ) {
+            if( 0 == params->rank ) {
+                fprintf(stderr, "--mx_format_hp %s needs an MX format with a native GEMM on every GPU (compute capability 10.0, "
+                        "a HICMA_PARSEC_MX_CUTLASS build and --NB a multiple of 4 for the formats other than mxfp8), and no --mx_emulate\n",
+                        params->mx_format_hp_name);
+            }
+            exit(1);
+        }
+        params->mx_backend_hp = b;
+    }
+#endif
     int lp_gpus_ok = (HICMA_MX_NONE != params->mx_format) ? (0 != mx_backend) : fp8_gpus_ok;
     params->fp8_enabled = (lp_gpus_ok || params->mx_emulate) && params->fp8 && fp8_kind;
     params->lp_emulated = params->fp8_enabled && params->mx_emulate;
@@ -1215,7 +1248,7 @@ parsec_context_t* hicma_parsec_setup_parsec(int argc, char **argv, hicma_parsec_
     params->mx_backend = params->mx_native ? mx_backend : 0;
     /* An MX format has no send format yet: like the emulation, its operands
      * are encoded in each GEMM and the tiles travel in FP16, FP32 or FP64 */
-    params->fp8_send = params->fp8_enabled && !params->lp_emulated && !params->mx_native;
+    params->fp8_send = params->fp8_enabled && !params->lp_emulated && !params->mx_native && 0 == params->mx_backend_hp;
     if( HICMA_MX_NONE != params->mx_format && fp8_kind && params->fp8 && !params->mx_emulate && !params->mx_native ) {
         if( 0 == params->rank ) {
             fprintf(stderr, "--mx_format %s --mx_backend %s has no native GEMM on these GPUs in this build: it needs "
@@ -1644,6 +1677,8 @@ void hicma_parsec_params_print_initial( hicma_parsec_params_t *params )
         printf("fp8= %d fp8_enabled= %d fp8_scaling= %d\n", params->fp8, params->fp8_enabled, params->fp8_scaling);
         printf("mx_format= %s mx_emulate= %d lp_emulated= %d lp_eps= %g mx_native= %d mx_scale_rule= %d mx_backend= %s\n", hicma_mx_formats[params->mx_format].name, params->mx_emulate, params->lp_emulated, params->lp_eps, params->mx_native, params->mx_scale_rule,
                0 == params->mx_backend ? "none" : HICMA_MX_BACKEND_CUBLASLT == params->mx_backend ? "cublaslt" : "cutlass");
+        printf("mx_format_hp= %s mx_backend_hp= %s mx_lp_eps= %g\n", hicma_mx_formats[params->mx_format_hp].name,
+               0 == params->mx_backend_hp ? "none" : HICMA_MX_BACKEND_CUBLASLT == params->mx_backend_hp ? "cublaslt" : "cutlass", params->mx_lp_eps);
         if( 6 == params->kind_of_problem) printf("mesh_file=%s, rbf_kernel=%d, numobj=%d, order=%d, radius=%f, density=%f\n", params->mesh_file, params->rbf_kernel, params->numobj, params->order, params->radius, params->density);
         printf("time_slots=%d sigma=%lf beta=%lf nu=%lf beta_time=%lf nu_time=%lf nonsep_param=%lf noise= %lf\n", params->time_slots, params->sigma, params->beta, params->nu, params->beta_time, params->nu_time, params->nonsep_param, params->noise);
         printf("numobj/L= %d gpu_rows= %d gpu_cols= %d accumulation_fp32= %d\n\n", params->numobj, params->gpu_rows, params->gpu_cols, params->accumulation_fp32);
