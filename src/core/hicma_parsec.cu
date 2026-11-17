@@ -9,6 +9,9 @@
 
 // Thread block size for optimal GPU performance
 #define CHUNKSIZE 32
+/* Casts to FP16: rows per thread block and columns per thread */
+#define HALF_CAST_ROWS 128
+#define HALF_CAST_COLS 16
 
 /****************************************************************************************************/
 /**
@@ -1273,18 +1276,22 @@ void half2float_GPU( int nrows, int ncols,
 __global__ void float2half_GPU_kernel( int nrows, int ncols,
                 const float *F, int ldf,
                 __half *H, int ldh ) {
-        const int tx = threadIdx.x;
-        const int ty = threadIdx.y;
-        const int idx = blockIdx.x * blockDim.x + tx;
-        const int idy = blockIdx.y * blockDim.y + ty;
+        /* One thread per row and HALF_CAST_COLS columns: a warp reads and
+         * writes consecutive rows of one column at a time. One thread per
+         * entry took the whole GPU for the cast, so the kernels of the other
+         * streams waited behind it. */
+        const int row = blockIdx.x * blockDim.x + threadIdx.x;
+        const int col0 = blockIdx.y * HALF_CAST_COLS;
+        const int col1 = min(col0 + HALF_CAST_COLS, ncols);
 
         // Bounds checking
-        if( idx >= nrows || idy >= ncols ) { 
-            return; 
+        if( row >= nrows ) {
+            return;
         }
 
-        // Convert float to half with round-to-nearest rounding
-        H[idy*ldh+idx] = __float2half_rn( F[idy*ldf+idx] );
+        for( int j = col0; j < col1; j++ ) {
+            H[(size_t)j*ldh+row] = __float2half_rn( F[(size_t)j*ldf+row] );
+        }
 }
 
 /**
@@ -1307,11 +1314,11 @@ void float2half_GPU( int nrows, int ncols,
                 void *_H, int ldh,
                 cudaStream_t stream ) {
         // Calculate grid dimensions based on matrix size and chunk size
-        int nBlockx = (nrows+CHUNKSIZE-1)/CHUNKSIZE;
-        int nBlocky = (ncols+CHUNKSIZE-1)/CHUNKSIZE;
+        int nBlockx = (nrows+HALF_CAST_ROWS-1)/HALF_CAST_ROWS;
+        int nBlocky = (ncols+HALF_CAST_COLS-1)/HALF_CAST_COLS;
         
         // Define thread block and grid dimensions
-        dim3 dimBlock(CHUNKSIZE, CHUNKSIZE);
+        dim3 dimBlock(HALF_CAST_ROWS);
         dim3 dimGrid(nBlockx, nBlocky);
         
         // Cast void pointer to half precision
@@ -1422,18 +1429,22 @@ void half2double_GPU( int nrows, int ncols,
 __global__ void double2half_GPU_kernel( int nrows, int ncols,
                 const double *F, int ldf,
                 __half *H, int ldh ) {
-        const int tx = threadIdx.x;
-        const int ty = threadIdx.y;
-        const int idx = blockIdx.x * blockDim.x + tx;
-        const int idy = blockIdx.y * blockDim.y + ty;
+        /* One thread per row and HALF_CAST_COLS columns: a warp reads and
+         * writes consecutive rows of one column at a time. One thread per
+         * entry took the whole GPU for the cast, so the kernels of the other
+         * streams waited behind it. */
+        const int row = blockIdx.x * blockDim.x + threadIdx.x;
+        const int col0 = blockIdx.y * HALF_CAST_COLS;
+        const int col1 = min(col0 + HALF_CAST_COLS, ncols);
 
         // Bounds checking
-        if( idx >= nrows || idy >= ncols ) { 
-            return; 
+        if( row >= nrows ) {
+            return;
         }
 
-        // Convert double to half format
-        H[idy*ldh+idx] = __double2half( F[idy*ldf+idx] );
+        for( int j = col0; j < col1; j++ ) {
+            H[(size_t)j*ldh+row] = __double2half( F[(size_t)j*ldf+row] );
+        }
 }
 
 /**
@@ -1456,11 +1467,11 @@ void double2half_GPU( int nrows, int ncols,
                 void *_H, int ldh,
                 cudaStream_t stream ) {
         // Calculate grid dimensions based on matrix size and chunk size
-        int nBlockx = (nrows+CHUNKSIZE-1)/CHUNKSIZE;
-        int nBlocky = (ncols+CHUNKSIZE-1)/CHUNKSIZE;
+        int nBlockx = (nrows+HALF_CAST_ROWS-1)/HALF_CAST_ROWS;
+        int nBlocky = (ncols+HALF_CAST_COLS-1)/HALF_CAST_COLS;
         
         // Define thread block and grid dimensions
-        dim3 dimBlock(CHUNKSIZE, CHUNKSIZE);
+        dim3 dimBlock(HALF_CAST_ROWS);
         dim3 dimGrid(nBlockx, nBlocky);
         
         // Cast void pointer to half precision
