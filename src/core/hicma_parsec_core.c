@@ -3730,7 +3730,7 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
                 &alpha, A_use, ldam,
                         B_use, ldan,
                 &beta,  C,     ldam,
-                params_tlr->decisions_gemm_gpu[n*params_tlr->NT+m]);
+                params_tlr->decisions_gemm_gpu[n*params_tlr->NT+m] | (params_tlr->tensor_gemm & MASK_TF32));
     }
     /* If hgemm */
     else if( DENSE_HP == params_tlr->decisions[n*descA->lmt+m] ) {
@@ -4341,7 +4341,7 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
                     &alpha, A_use, CUDA_R_32F, ldam,
                     B_use, CUDA_R_32F, ldan,
                     &beta,  C_s,   CUDA_R_32F, ldam,
-                    CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT);
+                    (params_tlr->tensor_gemm & MASK_TF32)? CUBLAS_COMPUTE_32F_FAST_TF32: CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT);
             if( CUBLAS_STATUS_SUCCESS != status ) {
                 fprintf(stderr, "cublasGemmEx failed in runtime-decision GEMM: cublas status %d\n", (int)status);
                 HICMA_GPU_TIME_RETURN;
@@ -4354,7 +4354,7 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
                     &alpha, A_use, CUDA_R_32F, ldam,
                     B_use, CUDA_R_32F, ldan,
                     &beta,  C,     CUDA_R_32F, ldam,
-                    CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT);
+                    (params_tlr->tensor_gemm & MASK_TF32)? CUBLAS_COMPUTE_32F_FAST_TF32: CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT);
             if( CUBLAS_STATUS_SUCCESS != status ) {
                 fprintf(stderr, "cublasGemmEx failed in runtime-decision GEMM: cublas status %d\n", (int)status);
                 HICMA_GPU_TIME_RETURN;
