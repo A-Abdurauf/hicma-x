@@ -135,12 +135,22 @@ goes into a pull request description.
    NB = 4096 gives the same picture (117 without, 117 MXFP8, 118 MXFP4).
    Per-tile FP8 goes through its own conversion kernel and stays 4 to 35 %
    behind; it should get the same treatment or go through the MX encoder.
-   So the low tier is free now, and still not a gain: moving up to two thirds
-   of the GEMMs to a faster kernel leaves the time unchanged, hence GEMM
-   arithmetic is not what bounds these runs. To do: measure where the time of
-   one GEMM task goes (operand conversions for every tier, the GEMM, PaRSEC
-   per-task overhead) before investing in a faster kernel. Encoding once per
-   tile instead of once per GEMM is the storage work of section 7.
+   Second step (commit `1f63ee4`): rounding without branches, same bits,
+   1.5 times faster (one FP32 tile of 2048^2: 33 to 21 us; 4096^2: 90 to
+   59 us; `testing_mx_native --time` now reports the cast alone). Campaign G
+   reran the table: every MX format is now ahead of the run without a low
+   tier in all 16 valid runs, by 6 to 9 % at 1e-4 ONLINE (148 to 152 against
+   139 Tflop/s), 2 to 3 % at 1e-6 ONLINE, 1 to 2 % at 1e-4 OFFLINE and under
+   1 % at 1e-6 OFFLINE. The time saved is 13 to 15 us per low-tier GEMM in
+   every run, so kernel time is what bounds these runs and the cast is
+   worth more work. Measured standalone at 2048^2 from FP32: FP16 GEMM 21 us,
+   plain FP8 GEMM 14 us, cast to FP16 16 us, to MXFP8 21 us, to plain FP8
+   65 us (unscaled) or 86 us (per-tile scale): the plain FP8 cast stores one
+   byte per thread into a transposed layout and is what keeps per-tile FP8
+   behind. To do: the same word stores for plain FP8; one launch for both
+   operands; the conversions of `cuda_fp8.h`, `cuda_fp6.h`, `cuda_fp4.h`
+   (hardware instructions) in place of the arithmetic. Encoding once per tile
+   instead of once per GEMM is the storage work of section 7.
 3. **Builds that are not ours** (to do). Upstream CI is a CPU-only build on
    ubuntu-22.04: build with `-DHICMA_PARSEC_HAVE_CUDA=OFF` and run
    `scripts/test_run.sh`. Also: CUDA without `HICMA_PARSEC_MX_CUTLASS`
@@ -207,12 +217,12 @@ starts before pull request 3 is merged or explicitly parked.
   positive definiteness at accuracies where per-tile FP8 holds, the native
   path is correct and still not useful as is; section 4 item 1 is there to
   find out before the pull request claims anything.
-- **No speedup to claim yet.** The target of the handoff is "faster and less
+- **Only a small speedup to claim yet.** The target of the handoff is "faster and less
   memory at the same accuracy". Today the MX tiers run at the throughput of
-  FP16 (campaign E), not above it, and store nothing in MX. Pull request 3
-  can claim correctness, identity with the emulation and no slowdown, not a
-  gain; that needs the measurement of item 2 of section 4 and the storage
-  work of section 7.
+  FP16 or a few percent above it (campaign G: up to 9 % at 1e-4 ONLINE)
+  and store nothing in MX. Pull request 3 can claim correctness, identity
+  with the emulation and a modest gain where the low tier takes most GEMMs;
+  a large one needs the storage work of section 7.
 - **No Blackwell in upstream CI.** Pull request 3 can only be tested by us.
   `testing_mx_native` skips itself on other GPUs; `testing_mx_quant` and the
   emulation are what others can run.
