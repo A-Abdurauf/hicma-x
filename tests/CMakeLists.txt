@@ -21,6 +21,11 @@ if( HICMA_PARSEC_HAVE_CUDA )
     target_include_directories(testing_mx_quant PRIVATE ${CMAKE_SOURCE_DIR}/src/core)
     target_link_libraries(testing_mx_quant ${LD_LIB_CUDA_TARGETS})
 
+    # The MX cast bit by bit, against the reference encoder and the CUDA toolkit conversions (any CUDA GPU)
+    add_executable(testing_mx_bits testing_mx_bits.cu ${CMAKE_SOURCE_DIR}/src/core/hicma_parsec_mx.cu)
+    target_include_directories(testing_mx_bits PRIVATE ${CMAKE_SOURCE_DIR}/src/core)
+    target_link_libraries(testing_mx_bits ${LD_LIB_CUDA_TARGETS})
+
     # Native MX GEMMs against the emulation (compute capability 10.0)
     add_executable(testing_mx_native testing_mx_native.cu
         ${CMAKE_SOURCE_DIR}/src/core/hicma_parsec_mx.cu
