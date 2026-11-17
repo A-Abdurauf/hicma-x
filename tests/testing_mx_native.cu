@@ -256,6 +256,29 @@ static void time_gemms(cublasHandle_t cb, cudaStream_t stream, int n, int cc_maj
             BLAS_OK(cublasGemmEx(cb, CUBLAS_OP_N, CUBLAS_OP_T, n, n, n, &alpha, hA, CUDA_R_16F, n, hB, CUDA_R_16F, n,
                         &beta, dC, CUDA_R_32F, n, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT)); }));
 
+    /* The cast alone: one operand, by type of the source. The rate counts the
+     * bytes read and written (entries, codes, scales). */
+    {
+        double *gA = (double *)upload(A, 8);
+        const void *src[3] = { gA, dA, hA };
+        const int size[3] = { 8, 4, 2 };
+        for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+            const int b = hicma_mx_gemm_backend(f, HICMA_MX_BACKEND_AUTO, cc_major, cc_minor);
+            hicma_mx_gemm_t *plan;
+            if( b < 0 || 0 != hicma_mx_gemm_create(&plan, f, b, n, n) ) continue;
+            for( int s = 0; s < 3; s++ ) {
+                const double ms = time_ms(stream, [&] { hicma_mx_gemm_set_operand(plan, 0, size[s], n, n, src[s], n, stream); });
+                const double bytes = (double)n * n * (size[s] + hicma_mx_elem_bits(f) / 8.0 + 1.0 / 32.0);
+                char what[96];
+                snprintf(what, sizeof(what), "%s, encode one FP%d operand", hicma_mx_formats[f].name, 8 * size[s]);
+                printf("  %-44s %9.3f ms  %8.2f TB/s\n", what, ms, bytes / (ms * 1.0e-3) / 1.0e12);
+            }
+            CUDA_OK(cudaStreamSynchronize(stream));
+            hicma_mx_gemm_destroy(plan);
+        }
+        cudaFree(gA);
+    }
+
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
         for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_CUTLASS; b++ ) {
             if( b != hicma_mx_gemm_backend(f, b, cc_major, cc_minor) ) continue;

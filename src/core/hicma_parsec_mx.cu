@@ -209,6 +209,29 @@ __device__ __forceinline__ double mx_pow2(int k, double)
     return (k >= -1022 && k <= 1023) ? __longlong_as_double((long long)(k + 1023) << 52) : scalbn(1.0, k);
 }
 
+/** max(floor(log2(y)), emin) of a finite y >= 0, for emin above the exponents
+ * of the subnormals of the type (0 and the subnormals give emin) */
+__device__ __forceinline__ int mx_ilog2_clip(float y, int emin)
+{
+    const int e = ((__float_as_int(y) >> 23) & 0xff) - 127;
+    return e < emin ? emin : e;
+}
+__device__ __forceinline__ int mx_ilog2_clip(double y, int emin)
+{
+    const int e = (int)((__double_as_longlong(y) >> 52) & 0x7ff) - 1023;
+    return e < emin ? emin : e;
+}
+
+/** 2^k for a k in the range of the normal numbers of the type of the second argument */
+__device__ __forceinline__ float mx_pow2_normal(int k, float)
+{
+    return __int_as_float((k + 127) << 23);
+}
+__device__ __forceinline__ double mx_pow2_normal(int k, double)
+{
+    return __longlong_as_double((long long)(k + 1023) << 52);
+}
+
 /* One thread per block of 32, padding included: blocks are numbered
  * row + blk * nrows, blk < ldk / 32. The 32 codes of a block are a whole
  * number of bytes in every format, so no two threads write the same byte.
@@ -256,25 +279,20 @@ __global__ void mx_encode_native_kernel( mx_fmt f, unsigned maxcode, int nrows, 
      * own, and storing byte by byte made eight times as many. */
     unsigned long long *p = (unsigned long long *)(codes + (size_t)row * (ldk / 8 * bits)
             + (size_t)blk * (HICMA_MX_BLOCK / 8 * bits));
-    const unsigned one = 1u << f.mbits;
     unsigned long long acc = 0ull;
     int nacc = 0;
     for( int j = 0; j < HICMA_MX_BLOCK; j++ ) {
         unsigned code = 0u;
         if( col0 + j < col1 ) {
             const R y = a[j] * inv_scale;
-            if( y >= fmax ) {
-                code = maxcode;
-            } else if( y > (R)0 ) {
-                /* mx_round(): e is the exponent of the spacing of the format at y */
-                int e = mx_ilog2_bits(y);
-                if( e < f.emin ) e = f.emin;
-                unsigned q = (unsigned)rint(y * mx_pow2(f.mbits - e, y));
-                if( q == 2u * one ) { e++; q = one; }
-                /* mx_code(): subnormal below 2^emin, and never above fmax */
-                code = (q < one) ? q : (((unsigned)(e - f.emin + 1) << f.mbits) | (q - one));
-                if( code > maxcode ) code = maxcode;
-            }
+            /* mx_round(): e is the exponent of the spacing of the format at
+             * y, q the number of spacings. mx_code(): with e - emin above
+             * the mantissa, q carries into the exponent when it rounds up to
+             * the next binade, and is the code itself below 2^emin. */
+            const int e = mx_ilog2_clip(y, f.emin);
+            const unsigned q = (unsigned)rint(y * mx_pow2_normal(f.mbits - e, y));
+            code = ((unsigned)(e - f.emin) << f.mbits) + q;
+            if( y >= fmax || code > maxcode ) code = maxcode;
             if( (negative >> j) & 1u ) code |= 1u << (f.ebits + f.mbits);
         }
         acc |= (unsigned long long)code << nacc;
