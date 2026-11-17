@@ -5,6 +5,7 @@
 - [Features](#features)
 - [Building](#building)
 - [Testing](#testing)
+- [MX formats on Blackwell](#mx-formats-on-blackwell)
 - [Literature](#literature)
 
 ## Overview
@@ -46,6 +47,20 @@ For detailed instructions, please refer to [BUILD.md](BUILD.md).
 ## Testing
 
 See [TESTS.md](TESTS.md) for detailed examples and parameter configurations.
+
+## MX formats on Blackwell
+
+The `mx-formats` branch runs the lowest GEMM tiers of the mixed-precision
+Cholesky in the OCP MX block-scaled formats (MXFP8, MXFP6, MXFP4) natively on
+GB200, and in MXFP16, an extension with FP16 elements multiplied in TF32.
+
+- Results (positive definiteness, residuals, GEMMs per tier, throughput,
+  native against emulated, kernel timings):
+  https://claude.ai/artifact/4yAXD4YdgnLgdTy9YATKMw
+  (a private page: it opens for its owner and for those it is shared with)
+- How to build and run: [BUILD.md](BUILD.md), [TESTS.md](TESTS.md),
+  `scripts/install_gb200.sh`
+- Status and plan: [PLAN_MX_NATIVE_PR.md](PLAN_MX_NATIVE_PR.md)
 
 
 ## Literature
