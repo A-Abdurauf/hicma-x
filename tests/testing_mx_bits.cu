@@ -21,7 +21,7 @@
  * Any CUDA GPU; no block-scaled tensor cores needed.
  *
  * Usage: testing_mx_bits [--format F] [--src B] [--scale_rule R] [--seed S]
- *   --format      mxfp8, mxfp6_e2m3, mxfp6_e3m2, mxfp4 or all (default)
+ *   --format      mxfp8, mxfp6_e2m3, mxfp6_e3m2, mxfp4, mxfp16 or all (default)
  *   --src         bytes of the source entries: 8, 4 (default) or 2
  *   --scale_rule  0 (default, OCP rule) or 1 (no saturation)
  *   --seed        seed of the random entries
@@ -113,6 +113,12 @@ static int toolkit_code(int format, double y)
     case HICMA_MX_FP6_E3M2: return (int)__nv_cvt_double_to_fp6(y, __NV_E3M2, cudaRoundNearest) & 0x3f;
     case HICMA_MX_FP4_E2M1: return (int)__nv_cvt_double_to_fp4(y, __NV_E2M1, cudaRoundNearest) & 0x0f;
 #endif
+    case HICMA_MX_FP16: {
+        /* binary16 rounds above 65520 to infinity: the format saturates at 65504 */
+        const __half h = __double2half(y > 65504.0 ? 65504.0 : (y < -65504.0 ? -65504.0 : y));
+        uint16_t u; memcpy(&u, &h, 2);
+        return (int)u;
+    }
     default:                return -1;
     }
 }
@@ -169,12 +175,23 @@ static void show(cudaStream_t stream, int format, int elem_size, int rule)
     CUDA_OK(cudaMalloc((void **)&c1, nc_bytes)); CUDA_OK(cudaMalloc((void **)&s1, ns_bytes));
     CUDA_OK(cudaMalloc((void **)&dQ, (size_t)ncols * sizeof(float)));
     CUDA_OK(cudaMemset(c1, 0xAA, nc_bytes)); CUDA_OK(cudaMemset(s1, 0, ns_bytes));
-    hicma_mx_encode_GPU(format, elem_size, nrows, ncols, dX, nrows, c0, ld32, s0, stream);
-    hicma_mx_encode_native_GPU(format, elem_size, nrows, ncols, dX, nrows, c1, ldk, s1, stream);
+    /* MXFP16 has one cast, hicma_mx_cast16_GPU: its elements go where the
+     * packed codes of the other formats are, its values are the reference */
+    const bool wide = bits > 8;
+    float *dV = NULL;
+    if( wide ) {
+        CUDA_OK(cudaMalloc((void **)&dV, (size_t)ncols * sizeof(float)));
+        hicma_mx_cast16_GPU(elem_size, nrows, ncols, dX, nrows, dV, nrows, (uint16_t *)c1, nrows, s1, stream);
+        CUDA_OK(cudaMemcpyAsync(s0, s1, nb32, cudaMemcpyDeviceToDevice, stream));
+    } else {
+        hicma_mx_encode_GPU(format, elem_size, nrows, ncols, dX, nrows, c0, ld32, s0, stream);
+        hicma_mx_encode_native_GPU(format, elem_size, nrows, ncols, dX, nrows, c1, ldk, s1, stream);
+    }
     hicma_mx_quantize_GPU(format, elem_size, nrows, ncols, dX, nrows, dQ, nrows, stream);
     CUDA_OK(cudaStreamSynchronize(stream));
     std::vector<uint8_t> ref(ld32), ref_scale(nb32), packed(nc_bytes), scales(ns_bytes);
-    std::vector<float> quant(ncols);
+    std::vector<float> quant(ncols), image(ncols);
+    if( wide ) CUDA_OK(cudaMemcpy(image.data(), dV, (size_t)ncols * sizeof(float), cudaMemcpyDeviceToHost));
     CUDA_OK(cudaMemcpy(ref.data(), c0, ref.size(), cudaMemcpyDeviceToHost));
     CUDA_OK(cudaMemcpy(ref_scale.data(), s0, ref_scale.size(), cudaMemcpyDeviceToHost));
     CUDA_OK(cudaMemcpy(packed.data(), c1, packed.size(), cudaMemcpyDeviceToHost));
@@ -192,7 +209,7 @@ static void show(cudaStream_t stream, int format, int elem_size, int rule)
     printf("  An entry x of a block is stored as the element nearest to x / X (ties to even), saturated at fmax.\n");
 
     int bad_ref = 0, bad_tool = 0, bad_quant = 0, bad_scale = 0, nb_tool = 0, nb_negzero = 0;
-    const size_t rowbytes = (size_t)ldk / 8 * bits;
+    const size_t rowbytes = wide ? (size_t)ncols * 2 : (size_t)ldk / 8 * bits;
     for( int b = 0; b < nb32; b++ ) {
         /* Scale of the block: what the encoders wrote, and the rule recomputed here */
         const size_t soff = ((size_t)(b / 4) + (size_t)(0 / 128) * (nblk / 4)) * 512 + (0 % 32) * 16 + ((0 % 128) / 32) * 4 + b % 4;
@@ -210,8 +227,8 @@ static void show(cudaStream_t stream, int format, int elem_size, int rule)
                 scales[soff] == ref_scale[b] ? "same" : "DIFFERS", se == se_host ? "same" : "DIFFERS");
         printf("    largest magnitude / X = %.9g against fmax = %g: %s\n", ldexp(amax, -se), p.fmax,
                 ldexp(amax, -se) > p.fmax ? "above, the entries above fmax * X saturate" : "no entry saturates");
-        printf("    %3s %16s  %-*s %14s  %-*s %4s %16s %10s  %-9s %-9s %-9s\n", "col", "input", (8 == elem_size) ? 66 : (4 == elem_size) ? 34 : 18, "input bits",
-                "input / X", bits + 2, "code", "hex", "code * X", "rel. error", "reference", "toolkit", "emulation");
+        printf("    %3s %16s  %-*s %14s  %-*s %-*s %16s %10s  %-9s %-9s %-9s\n", "col", "input", (8 == elem_size) ? 66 : (4 == elem_size) ? 34 : 18, "input bits",
+                "input / X", bits + 2, "code", wide ? 6 : 4, "hex", "code * X", "rel. error", "reference", "toolkit", "emulation");
         for( int j = b * HICMA_MX_BLOCK; j < (b + 1) * HICMA_MX_BLOCK; j++ ) {
             /* The code as the GEMM reads it: bits [j * bits, (j + 1) * bits) of the row, least significant first */
             const size_t bit = (size_t)j * bits;
@@ -222,7 +239,7 @@ static void show(cudaStream_t stream, int format, int elem_size, int rule)
             const double y = ldexp(X[j], -se), value = ldexp(code_value(code, p), se);
             const std::string cb = bits_of(code >> (p.ebits + p.mbits), 1) + "|" + bits_of(code >> p.mbits, p.ebits) + "|" + bits_of(code, p.mbits);
 
-            const bool same_ref = code == ref[j];
+            const bool same_ref = wide ? (float)value == image[j] : code == ref[j];
             const int tool = toolkit_code(format, y);
             /* The toolkit keeps the sign of an exact -0; the encoders write +0 for it */
             const unsigned signbit = 1u << (p.ebits + p.mbits);
@@ -235,7 +252,7 @@ static void show(cudaStream_t stream, int format, int elem_size, int rule)
 
             char err[32] = "";
             if( 0.0 != X[j] ) snprintf(err, sizeof(err), "%.3e", fabs(value - X[j]) / fabs(X[j]));
-            printf("    %3d %16.9g  %s %14.9g  %s 0x%02x %16.9g %10s  %-9s %-9s %-9s\n", j, X[j], source_bits(X[j], elem_size).c_str(), y, cb.c_str(), code, value, err,
+            printf("    %3d %16.9g  %s %14.9g  %s 0x%0*x %16.9g %10s  %-9s %-9s %-9s\n", j, X[j], source_bits(X[j], elem_size).c_str(), y, cb.c_str(), wide ? 4 : 2, code, value, err,
                     same_ref ? "same" : "DIFFERS", tool < 0 ? "-" : negzero ? "same (-0)" : same_tool ? "same" : "DIFFERS", same_quant ? "same" : "DIFFERS");
         }
         const size_t first = (size_t)b * HICMA_MX_BLOCK * bits / 8, nbytes = (size_t)HICMA_MX_BLOCK * bits / 8;
@@ -255,7 +272,7 @@ static void show(cudaStream_t stream, int format, int elem_size, int rule)
             "%d from the emulated value; %d of %d scales differ; %zu padding bytes are not zero\n", ok ? "PASS" : "FAIL", p.name, elem_size, rule,
             ncols, bad_ref, bad_tool, nb_tool, nb_negzero, bad_quant, bad_scale, nb32, bad_pad);
     if( !ok ) nb_failed++;
-    cudaFree(dX); cudaFree(c0); cudaFree(s0); cudaFree(c1); cudaFree(s1); cudaFree(dQ);
+    cudaFree(dX); cudaFree(c0); cudaFree(s0); cudaFree(c1); cudaFree(s1); cudaFree(dQ); cudaFree(dV);
 }
 
 int main(int argc, char **argv)
@@ -288,8 +305,9 @@ int main(int argc, char **argv)
            "  input / X           the entry over the scale of its block, the number the element format rounds\n"
            "  code, hex           the element written, sign | exponent | mantissa\n"
            "  code * X            the value the GEMM uses, and its relative error against the input\n"
-           "  reference           hicma_mx_encode_native_GPU (packed, what the GEMM reads) against hicma_mx_encode_GPU\n"
-           "  toolkit             the code against __nv_cvt_double_to_fp8/fp6/fp4 of the CUDA toolkit applied to input / X on the host%s\n"
+           "  reference           hicma_mx_encode_native_GPU (packed, what the GEMM reads) against hicma_mx_encode_GPU;\n"
+           "                      for mxfp16, the values hicma_mx_cast16_GPU gives the TF32 GEMM against code * X\n"
+           "  toolkit             the code against __nv_cvt_double_to_fp8/fp6/fp4 (__double2half for mxfp16) of the CUDA toolkit applied to input / X on the host%s\n"
            "  emulation           code * X against hicma_mx_quantize_GPU, the value the emulated GEMM multiplies\n",
            HAVE_CUDA_FP4_FP6 ? "" : " (FP8 only: this toolkit has no cuda_fp4.h and cuda_fp6.h)");
     const uint64_t seed = rng_state;

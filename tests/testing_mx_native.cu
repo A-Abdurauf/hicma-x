@@ -211,6 +211,45 @@ static void check_encode(cudaStream_t stream, int format, int nrows, int ncols, 
     cudaFree(dX); cudaFree(c0); cudaFree(s0); cudaFree(c1); cudaFree(s1);
 }
 
+/**
+ * The cast to MXFP16: its values against hicma_mx_quantize_GPU, the rounding
+ * by value in FP64 arithmetic, and its elements and scales against its values.
+ */
+static void check_cast16(cudaStream_t stream, int nrows, int ncols, int elem_size, int rule)
+{
+    std::vector<double> X = operand(nrows, ncols);
+    for( int i = 0; i < nrows; i += 7 ) X[(size_t)(i % ncols) * nrows + i] = 0.0;
+    for( int i = 2; i < nrows; i += 5 ) X[(size_t)((i * 13) % ncols) * nrows + i] = ldexp(1.0 + (2 * (i % 512) + 1) / 2048.0, 14) * ((i % 3) ? 1.0 : -1.0);   /* Ties of binary16 */
+    for( int i = 3; i < nrows; i += 11 ) X[(size_t)((i * 5) % ncols) * nrows + i] = ldexp(1.99999, 14);   /* Above 65504 times the OCP scale */
+    hicma_mx_set_scale_rule(rule);
+    void *dX = upload(X, elem_size);
+    const size_t n = (size_t)nrows * ncols;
+    const int nblk = hicma_mx_ld(ncols) / HICMA_MX_BLOCK;
+    float *dV, *dQ; uint16_t *dc; uint8_t *ds;
+    CUDA_OK(cudaMalloc((void **)&dV, n * 4)); CUDA_OK(cudaMalloc((void **)&dQ, n * 4));
+    CUDA_OK(cudaMalloc((void **)&dc, n * 2)); CUDA_OK(cudaMalloc((void **)&ds, (size_t)nrows * nblk));
+    hicma_mx_cast16_GPU(elem_size, nrows, ncols, dX, nrows, dV, nrows, dc, nrows, ds, stream);
+    hicma_mx_quantize_GPU(HICMA_MX_FP16, elem_size, nrows, ncols, dX, nrows, dQ, nrows, stream);
+    CUDA_OK(cudaStreamSynchronize(stream));
+    std::vector<float> V(n), Q(n); std::vector<uint16_t> c(n); std::vector<uint8_t> s((size_t)nrows * nblk);
+    CUDA_OK(cudaMemcpy(V.data(), dV, n * 4, cudaMemcpyDeviceToHost)); CUDA_OK(cudaMemcpy(Q.data(), dQ, n * 4, cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(c.data(), dc, n * 2, cudaMemcpyDeviceToHost)); CUDA_OK(cudaMemcpy(s.data(), ds, s.size(), cudaMemcpyDeviceToHost));
+    size_t bad_values = 0, bad_codes = 0;
+    for( int j = 0; j < ncols; j++ ) {
+        for( int i = 0; i < nrows; i++ ) {
+            const size_t k = (size_t)j * nrows + i;
+            if( V[k] != Q[k] ) bad_values++;
+            __half h; memcpy(&h, &c[k], 2);
+            if( (float)ldexp((double)__half2float(h), (int)s[(size_t)(j / HICMA_MX_BLOCK) * nrows + i] - 127) != V[k] ) bad_codes++;
+        }
+    }
+    const bool ok = 0 == bad_values && 0 == bad_codes;
+    printf("%-4s %-10s cast     %d x %d, %d-byte entries, scale rule %d: %zu values differ from the rounding by value, %zu elements times their scale from the values\n",
+            ok ? "PASS" : "FAIL", "mxfp16", nrows, ncols, elem_size, rule, bad_values, bad_codes);
+    if( !ok ) nb_failed++;
+    cudaFree(dX); cudaFree(dV); cudaFree(dQ); cudaFree(dc); cudaFree(ds);
+}
+
 /* ---- Timing ---- */
 
 template <class F>
@@ -280,7 +319,7 @@ static void time_gemms(cublasHandle_t cb, cudaStream_t stream, int n, int cc_maj
     }
 
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
-        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_CUTLASS; b++ ) {
+        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_TF32; b++ ) {
             if( b != hicma_mx_gemm_backend(f, b, cc_major, cc_minor) ) continue;
             hicma_mx_gemm_t *plan;
             if( 0 != hicma_mx_gemm_create(&plan, f, b, n, n) ) { nb_failed++; continue; }
@@ -328,6 +367,12 @@ int main(int argc, char **argv)
     /* Native encoding, on any GPU */
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
         for( int rule = HICMA_MX_SCALE_OCP; rule <= HICMA_MX_SCALE_NOSAT; rule++ ) {
+            if( hicma_mx_elem_bits(f) > 8 ) {
+                check_cast16(stream, 1000, 1000, 8, rule);
+                check_cast16(stream, 384, 1024, 4, rule);
+                check_cast16(stream, 300, 200, 2, rule);
+                continue;
+            }
             check_encode(stream, f, 1000, 1000, 8, rule);
             check_encode(stream, f, 384, 1024, 4, rule);
             check_encode(stream, f, 300, 200, 2, rule);
@@ -338,7 +383,7 @@ int main(int argc, char **argv)
     int nb_kernels = 0;
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
         printf("%-10s native kernels:", hicma_mx_formats[f].name);
-        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_CUTLASS; b++ ) {
+        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_TF32; b++ ) {
             if( b == hicma_mx_gemm_backend(f, b, prop.major, prop.minor) ) {
                 printf(" %s", hicma_mx_gemm_backend_name(b));
                 nb_kernels++;
@@ -364,7 +409,7 @@ int main(int argc, char **argv)
     };
     const int sizes[][2] = { {8, 8}, {4, 4}, {8, 4}, {2, 4} };   /* Bytes of the entries of A and B */
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
-        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_CUTLASS; b++ ) {
+        for( int b = HICMA_MX_BACKEND_CUBLASLT; b <= HICMA_MX_BACKEND_TF32; b++ ) {
             if( b != hicma_mx_gemm_backend(f, b, prop.major, prop.minor) ) continue;
             hicma_mx_gemm_t *plan;
             /* One state for every shape, as a stream of the factorization has */

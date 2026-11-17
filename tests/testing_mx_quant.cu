@@ -51,6 +51,8 @@ static std::vector<double> ref_values(int format)
         for( int m = 0; m < (1 << p->mbits); m++ ) {
             /* E4M3: the last code is NaN */
             if( HICMA_MX_FP8_E4M3 == format && e == 15 && m == 7 ) continue;
+            /* binary16: the last exponent is infinity and NaN */
+            if( HICMA_MX_FP16 == format && e == 31 ) continue;
             double frac = (double)m / (double)(1 << p->mbits);
             v.push_back( 0 == e ? std::ldexp(frac, p->emin) : std::ldexp(1.0 + frac, e - 1 + p->emin) );
         }
@@ -188,8 +190,14 @@ static void test_tile(int format, int elem_size, int kind, int nrows, int ncols,
     CUDA_OK(cudaMemset(dD, 0, D.size() * sizeof(float)));
 
     hicma_mx_quantize_GPU(format, elem_size, nrows, ncols, dB, ld, dQ, ld, 0);
-    hicma_mx_encode_GPU(format, elem_size, nrows, ncols, dB, ld, dcodes, ldk, dscales, 0);
-    hicma_mx_decode_GPU(format, nrows, ncols, dcodes, ldk, dscales, dD, ld, 0);
+    if( hicma_mx_elem_bits(format) > 8 ) {
+        /* MXFP16 has its own cast: its values against the rounding by value */
+        CUDA_OK(cudaMemset(dcodes, 0, (size_t)nrows * ldk));
+        hicma_mx_cast16_GPU(elem_size, nrows, ncols, dB, ld, dD, ld, NULL, 0, NULL, 0);
+    } else {
+        hicma_mx_encode_GPU(format, elem_size, nrows, ncols, dB, ld, dcodes, ldk, dscales, 0);
+        hicma_mx_decode_GPU(format, nrows, ncols, dcodes, ldk, dscales, dD, ld, 0);
+    }
     hicma_mx_scan_GPU(elem_size, nrows, ncols, dB, ld, dstats, 0);
     CUDA_OK(cudaDeviceSynchronize());
 

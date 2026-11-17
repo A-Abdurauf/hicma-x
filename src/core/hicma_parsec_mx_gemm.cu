@@ -17,6 +17,11 @@
  *   row-major n x m matrix C^T = alpha * B * A^T + beta * C^T, so the kernel
  *   is called with the operands swapped.
  *
+ * MXFP16, our extension, has no block-scaled kernel: its operands are cast by
+ * hicma_mx_cast16_GPU to their values in FP32, which have 11 significant bits,
+ * and multiplied by the FP32 GEMM of cuBLAS on the tensor cores in TF32, which
+ * keeps 11. The products are those of the format; they accumulate in FP32.
+ *
  * See hicma_parsec_mx.h.
  */
 #include <cuda_runtime_api.h>
@@ -58,6 +63,9 @@ struct hicma_mx_gemm_s {
     /* CUTLASS */
     void *cutlass_ws;
     size_t cutlass_wsz;
+    /* TF32: the values of the operands, max_rows x max_cols in FP32 */
+    float *vals[2];
+    cublasHandle_t cb;
 };
 
 static void mx_lt_plan_destroy( mx_lt_plan *p )
@@ -124,6 +132,10 @@ int hicma_mx_gemm_backend( int format, int backend, int cc_major, int cc_minor )
 {
     (void)cc_minor;
     if( format <= HICMA_MX_NONE || format >= HICMA_MX_NB_FORMATS ) return 0;
+    /* MXFP16 through TF32: the tensor cores since compute capability 8.0 */
+    if( HICMA_MX_FP16 == format ) {
+        return (cc_major >= 8 && (HICMA_MX_BACKEND_AUTO == backend || HICMA_MX_BACKEND_TF32 == backend)) ? HICMA_MX_BACKEND_TF32 : 0;
+    }
     /* Block-scaled tensor cores: the datacenter Blackwell family (sm_100).
      * Neither kernel has been run on another one. */
     if( 10 != cc_major ) return 0;
@@ -151,6 +163,7 @@ const char *hicma_mx_gemm_backend_name( int backend )
     case HICMA_MX_BACKEND_AUTO:     return "auto";
     case HICMA_MX_BACKEND_CUBLASLT: return "cublaslt";
     case HICMA_MX_BACKEND_CUTLASS:  return "cutlass";
+    case HICMA_MX_BACKEND_TF32:     return "tf32";
     }
     return "none";
 }
@@ -162,9 +175,11 @@ void hicma_mx_gemm_destroy( hicma_mx_gemm_t *plan )
     if( plan->lt ) cublasLtDestroy(plan->lt);
     cudaFree(plan->lt_ws);
     cudaFree(plan->cutlass_ws);
+    if( plan->cb ) cublasDestroy(plan->cb);
     for( int w = 0; w < 2; w++ ) {
         cudaFree(plan->codes[w]);
         cudaFree(plan->scales[w]);
+        cudaFree(plan->vals[w]);
     }
     free(plan);
 }
@@ -186,8 +201,9 @@ int hicma_mx_gemm_create( hicma_mx_gemm_t **out, int format, int backend, int ma
         return -1;
     }
 #endif
-    if( HICMA_MX_BACKEND_CUBLASLT != backend && HICMA_MX_BACKEND_CUTLASS != backend ) {
-        fprintf(stderr, "MX GEMM: kernel %d is not valid\n", backend);
+    if( (HICMA_MX_BACKEND_TF32 == backend) != (HICMA_MX_FP16 == format)
+            || (HICMA_MX_BACKEND_CUBLASLT != backend && HICMA_MX_BACKEND_CUTLASS != backend && HICMA_MX_BACKEND_TF32 != backend) ) {
+        fprintf(stderr, "MX GEMM: kernel %d does not run %s\n", backend, hicma_mx_formats[format].name);
         return -1;
     }
 
@@ -197,6 +213,19 @@ int hicma_mx_gemm_create( hicma_mx_gemm_t **out, int format, int backend, int ma
     plan->backend = backend;
     plan->max_rows = max_rows;
     plan->max_ldk = hicma_mx_native_ld(max_cols);
+    if( HICMA_MX_BACKEND_TF32 == backend ) {
+        bool ok16 = CUBLAS_STATUS_SUCCESS == cublasCreate(&plan->cb);
+        for( int w = 0; w < 2 && ok16; w++ ) {
+            ok16 = cudaSuccess == cudaMalloc((void **)&plan->vals[w], (size_t)max_rows * max_cols * sizeof(float));
+        }
+        if( !ok16 ) {
+            fprintf(stderr, "MX GEMM: cannot allocate the buffers of mxfp16 for tiles of %d x %d\n", max_rows, max_cols);
+            hicma_mx_gemm_destroy(plan);
+            return -1;
+        }
+        *out = plan;
+        return 0;
+    }
 
     /* The scales start at zero: the rows past those of an operand are read by
      * the kernels, as scales of codes that are zero or out of the tile */
@@ -233,8 +262,12 @@ int hicma_mx_gemm_set_operand( hicma_mx_gemm_t *plan, int which, int src_elem_si
                 which, nrows, ncols, plan->max_rows, plan->max_ldk);
         return -1;
     }
-    hicma_mx_encode_native_GPU( plan->format, src_elem_size, nrows, ncols, S, lds,
-            plan->codes[which], hicma_mx_native_ld(ncols), plan->scales[which], stream );
+    if( HICMA_MX_BACKEND_TF32 == plan->backend ) {
+        hicma_mx_cast16_GPU( src_elem_size, nrows, ncols, S, lds, plan->vals[which], plan->max_rows, NULL, 0, NULL, stream );
+    } else {
+        hicma_mx_encode_native_GPU( plan->format, src_elem_size, nrows, ncols, S, lds,
+                plan->codes[which], hicma_mx_native_ld(ncols), plan->scales[which], stream );
+    }
     plan->rows[which] = nrows;
     plan->cols[which] = ncols;
     return 0;
@@ -251,6 +284,19 @@ int hicma_mx_gemm_run( hicma_mx_gemm_t *plan, float alpha, float beta, float *C,
     }
     const int ldk = hicma_mx_native_ld(plan->cols[0]);
 
+    if( HICMA_MX_BACKEND_TF32 == plan->backend ) {
+        cublasStatus_t status = cublasSetStream(plan->cb, stream);
+        if( CUBLAS_STATUS_SUCCESS == status ) {
+            status = cublasGemmEx( plan->cb, CUBLAS_OP_N, CUBLAS_OP_T, m, n, plan->cols[0],
+                    &alpha, plan->vals[0], CUDA_R_32F, plan->max_rows, plan->vals[1], CUDA_R_32F, plan->max_rows,
+                    &beta, C, CUDA_R_32F, ldc, CUBLAS_COMPUTE_32F_FAST_TF32, CUBLAS_GEMM_DEFAULT );
+        }
+        if( CUBLAS_STATUS_SUCCESS != status ) {
+            fprintf(stderr, "MX GEMM: the TF32 GEMM failed on %d x %d x %d: cublas status %d\n", m, n, plan->cols[0], (int)status);
+            return -1;
+        }
+        return 0;
+    }
     if( HICMA_MX_BACKEND_CUBLASLT == plan->backend ) {
         mx_lt_plan *p = mx_lt_plan_get(plan, m, n, ldk, ldc);
         if( NULL == p ) return -1;

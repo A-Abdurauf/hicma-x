@@ -43,7 +43,8 @@ typedef enum hicma_mx_format_e {
     HICMA_MX_FP6_E2M3 = 2,   /**< MXFP6, 2 exponent and 3 mantissa bits */
     HICMA_MX_FP6_E3M2 = 3,   /**< MXFP6, 3 exponent and 2 mantissa bits */
     HICMA_MX_FP4_E2M1 = 4,   /**< MXFP4, 2 exponent and 1 mantissa bits */
-    HICMA_MX_NB_FORMATS = 5
+    HICMA_MX_FP16 = 5,       /**< MXFP16, our extension: IEEE binary16 elements (5 exponent and 10 mantissa bits) */
+    HICMA_MX_NB_FORMATS = 6
 } hicma_mx_format_t;
 
 /** Parameters of an element format */
@@ -60,17 +61,21 @@ typedef struct hicma_mx_format_params_s {
 } hicma_mx_format_params_t;
 
 /* E4M3 keeps its largest mantissa in the top binade for NaN: fmax is 448, not
- * 480. The FP6 and FP4 formats have neither NaN nor infinity. */
+ * 480. The FP6 and FP4 formats have neither NaN nor infinity. MXFP16 is not an
+ * OCP format: blocks of 32 IEEE binary16 elements with one E8M0 scale, the
+ * accuracy of FP16 wherever the block lies in the range of FP32. Its values
+ * have 11 significant bits, which the tensor cores hold exactly in TF32. */
 static const hicma_mx_format_params_t hicma_mx_formats[HICMA_MX_NB_FORMATS] = {
     { "none",       0, 0, 0,  0,   0.0, 0.0,      0.0,    0.0  },
     { "mxfp8",      4, 3, 8, -6, 448.0, 0.015625, 0.0625, 8.25 },
     { "mxfp6_e2m3", 2, 3, 2,  0,   7.5, 1.0,      0.0625, 6.25 },
     { "mxfp6_e3m2", 3, 2, 4, -2,  28.0, 0.25,     0.125,  6.25 },
     { "mxfp4",      2, 1, 2,  0,   6.0, 1.0,      0.25,   4.25 },
+    { "mxfp16",     5, 10, 15, -14, 65504.0, 6.103515625e-05, 4.8828125e-04, 16.25 },
 };
 
 /**
- * @brief Format of a name: "mxfp8", "mxfp6_e2m3", "mxfp6_e3m2", "mxfp4" or "none"
+ * @brief Format of a name: "mxfp8", "mxfp6_e2m3", "mxfp6_e3m2", "mxfp4", "mxfp16" or "none"
  * @return The format, or -1 if the name is not one of them
  */
 static inline int hicma_mx_format_from_name(const char *name)
@@ -119,7 +124,8 @@ static inline int hicma_mx_admissible(int format, const double *stats, double ep
 /** Kernels of the native block-scaled GEMMs (Blackwell, compute capability 10.0) */
 #define HICMA_MX_BACKEND_AUTO     0  /**< cuBLASLt for mxfp8, CUTLASS for the other formats */
 #define HICMA_MX_BACKEND_CUBLASLT 1  /**< cuBLASLt, E4M3 with VEC32_UE8M0 scales: MXFP8 only */
-#define HICMA_MX_BACKEND_CUTLASS  2  /**< CUTLASS SM100 block-scaled GEMM: every format (HICMA_PARSEC_MX_CUTLASS builds) */
+#define HICMA_MX_BACKEND_CUTLASS  2  /**< CUTLASS SM100 block-scaled GEMM: every OCP format (HICMA_PARSEC_MX_CUTLASS builds) */
+#define HICMA_MX_BACKEND_TF32     3  /**< FP32 GEMM on the tensor cores in TF32 on operands cast to the format: MXFP16 only, compute capability 8.0 and later */
 
 #if defined(__CUDACC__) || defined(PARSEC_HAVE_DEV_CUDA_SUPPORT)
 #include <cuda_runtime_api.h>
@@ -159,7 +165,8 @@ void hicma_mx_quantize_GPU( int format, int src_elem_size, int nrows, int ncols,
  * ebits + mbits + 1 bits, zero for ncols <= j < ldk; scales[i * (ldk / 32) + b]
  * is the E8M0 scale of block b of row i. This is the format itself; the
  * block-scaled GEMMs take it packed (4 and 6-bit elements) and with their own
- * order of the scales.
+ * order of the scales. Formats of at most 8 bits: see hicma_mx_cast16_GPU for
+ * MXFP16.
  *
  * @param[in] ldk  Columns of codes: hicma_mx_ld(ncols) or more, a multiple of 32
  */
@@ -181,6 +188,22 @@ void hicma_mx_decode_GPU( int format, int nrows, int ncols,
  */
 void hicma_mx_scan_GPU( int src_elem_size, int nrows, int ncols,
         const void *S, int lds, double *stats, cudaStream_t stream );
+
+/**
+ * @brief Cast a tile to MXFP16
+ *
+ * Each block of 32 entries along a row gets the scale X = 2^se of the rule in
+ * use, and each entry x becomes the binary16 nearest to x / X (ties to even,
+ * saturated at 65504). Any of the three outputs may be NULL:
+ *
+ * @param[out] V, ldv       The values, element times X, in FP32 and in the
+ *                          layout of S: what a TF32 GEMM multiplies
+ * @param[out] codes, ldc   The elements, binary16, in the layout of S
+ * @param[out] scales       The E8M0 scale of block b of row i at scales[b * nrows + i]
+ */
+void hicma_mx_cast16_GPU( int src_elem_size, int nrows, int ncols,
+        const void *S, int lds, float *V, int ldv, uint16_t *codes, int ldc, uint8_t *scales,
+        cudaStream_t stream );
 
 /* ---- Native block-scaled GEMMs (Blackwell, compute capability 10.0) ---- */
 
@@ -243,7 +266,7 @@ void hicma_mx_encode_native_GPU( int format, int src_elem_size, int nrows, int n
  *
  * @param[in] backend  HICMA_MX_BACKEND_AUTO, or the kernel asked for
  * @param[in] cc_major, cc_minor  Compute capability of the device
- * @return HICMA_MX_BACKEND_CUBLASLT, HICMA_MX_BACKEND_CUTLASS or 0
+ * @return HICMA_MX_BACKEND_CUBLASLT, HICMA_MX_BACKEND_CUTLASS, HICMA_MX_BACKEND_TF32 or 0
  */
 int hicma_mx_gemm_backend( int format, int backend, int cc_major, int cc_minor );
 
