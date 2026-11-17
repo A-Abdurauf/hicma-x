@@ -646,6 +646,67 @@ static void hicma_fp8_scaled_convert_launch( int nrows, int ncols,
                 nrows, ncols, padded_rows, padded_cols, S, lds, dst, ldt, scale);
 }
 
+/* Emulation: the values hicma_fp8_scaled_convert_GPU's codes stand for, in
+ * FP32 and in the layout of S */
+template <typename T>
+__global__ void hicma_fp8_scaled_emulate_GPU_kernel( int nrows, int ncols,
+                const T *S, int lds, float *dst, int ldt, const float *scale ) {
+        const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+        const int idy = blockIdx.y * blockDim.y + threadIdx.y;
+
+        if( idx >= nrows || idy >= ncols ) {
+                return;
+        }
+        const __nv_fp8_storage_t v = __nv_cvt_float_to_fp8(
+                hicma_fp8_scaled(S[idy*lds+idx], scale[1]), __NV_SATFINITE, __NV_E4M3 );
+        /* E4M3 values are FP16 values, and scale[2] = 1/s is a power of two */
+        dst[idy*ldt+idx] = __half2float(__nv_cvt_fp8_to_halfraw(v, __NV_E4M3)) * scale[2];
+}
+
+template <typename T>
+static void hicma_fp8_scaled_emulate_launch( int nrows, int ncols,
+                const T *S, int lds, float *dst, int ldt,
+                float *scale, int scaling, cudaStream_t stream ) {
+        cudaMemsetAsync(scale, 0, sizeof(float), stream);
+        if( scaling ) {
+                const long n = (long)nrows * ncols;
+                const int threads = 256;
+                const int blocks = (int)((n + threads - 1) / threads < 1024 ? (n + threads - 1) / threads : 1024);
+                if( blocks > 0 ) {
+                        hicma_tile_amax_GPU_kernel<T><<<blocks, threads, 0, stream>>>(
+                                nrows, ncols, S, lds, (unsigned int *)scale);
+                }
+        }
+        hicma_fp8_scale_GPU_kernel<<<1, 1, 0, stream>>>(scale);
+
+        dim3 dimBlock(CHUNKSIZE, CHUNKSIZE);
+        dim3 dimGrid((nrows+CHUNKSIZE-1)/CHUNKSIZE, (ncols+CHUNKSIZE-1)/CHUNKSIZE);
+        hicma_fp8_scaled_emulate_GPU_kernel<T><<<dimGrid, dimBlock, 0, stream>>>(
+                nrows, ncols, S, lds, dst, ldt, scale);
+}
+
+extern "C"
+void hicma_fp8_scaled_emulate_GPU( int src_elem_size, int nrows, int ncols,
+                const void *S, int lds,
+                float *T, int ldt,
+                float *scale, int scaling,
+                cudaStream_t stream ) {
+        switch( src_elem_size ) {
+        case sizeof(double):
+                hicma_fp8_scaled_emulate_launch<double>(nrows, ncols, (const double *)S, lds, T, ldt, scale, scaling, stream);
+                break;
+        case sizeof(float):
+                hicma_fp8_scaled_emulate_launch<float>(nrows, ncols, (const float *)S, lds, T, ldt, scale, scaling, stream);
+                break;
+        case sizeof(__half):
+                hicma_fp8_scaled_emulate_launch<__half>(nrows, ncols, (const __half *)S, lds, T, ldt, scale, scaling, stream);
+                break;
+        default:
+                fprintf(stderr, "hicma_fp8_scaled_emulate_GPU: unsupported source element size %d\n", src_elem_size);
+                abort();
+        }
+}
+
 extern "C"
 void hicma_fp8_scaled_convert_GPU( int src_elem_size, int nrows, int ncols,
                 const void *S, int lds,

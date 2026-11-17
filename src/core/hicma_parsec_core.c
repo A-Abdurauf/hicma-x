@@ -3502,6 +3502,29 @@ void hicma_parsec_core_syrk_runtime_decision_gpu( parsec_tiled_matrix_t* descA,
 }
 
 
+#if HAVE_FP8
+/**
+ * @brief Operand of an emulated GEMM of the FP8 tier
+ *
+ * T = S rounded by value to the format of the tier (--mx_format: an MX format,
+ * or FP8 E4M3 scaled per tile), in FP32 and in the layout of S. The FP32 GEMM
+ * on such operands is the emulation of the low-precision GEMM.
+ *
+ * @param[in] scale  4 floats of the stream's fp8_scale (per-tile FP8 only)
+ */
+static void hicma_parsec_lp_emulate_operand( hicma_parsec_params_t *params_tlr,
+        int src_elem_size, int nrows, int ncols, const void *S, int lds,
+        float *T, int ldt, float *scale, cudaStream_t stream )
+{
+    if( HICMA_MX_NONE != params_tlr->mx_format ) {
+        hicma_mx_quantize_GPU( params_tlr->mx_format, src_elem_size, nrows, ncols, S, lds, T, ldt, stream );
+    } else {
+        hicma_fp8_scaled_emulate_GPU( src_elem_size, nrows, ncols, S, lds, T, ldt,
+                scale, params_tlr->fp8_scaling, stream );
+    }
+}
+#endif
+
 /**
  * @brief GPU implementation of GEMM (General Matrix Multiply) for dense matrices
  * 
@@ -3857,6 +3880,38 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
         uint16_t A_send = params_tlr->decisions_send[k*descA->lmt+m];
         uint16_t B_send = params_tlr->decisions_send[k*descA->lmt+n];
 
+        if( params_tlr->lp_emulated ) {
+            /* Emulation: round A and B by value to the format of the tier and
+             * run the GEMM in FP32. Emulated, tiles are never sent in FP8
+             * (hicma_parsec_decisions_send_analysis). */
+            if( (DENSE_DP != A_send && DENSE_SP != A_send && DENSE_HP != A_send)
+                    || (DENSE_DP != B_send && DENSE_SP != B_send && DENSE_HP != B_send) ) {
+                fprintf(stderr, "Precision of A or B is not correct in the emulated FP8 GEMM: %d %d %d: %u %u!\n",
+                        m, n, k, (unsigned)A_send, (unsigned)B_send);
+                HICMA_GPU_TIME_RETURN;
+            }
+            hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+            hicma_parsec_lp_emulate_operand( params_tlr,
+                    (DENSE_DP == A_send) ? (int)sizeof(double) : (DENSE_SP == A_send) ? (int)sizeof(float) : 2,
+                    tempmm, descA->mb, A, descA->mb, (float *)A_s, descA->mb,
+                    stream_found->fp8_scale, cuda_stream->cuda_stream );
+            hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+            hicma_parsec_lp_emulate_operand( params_tlr,
+                    (DENSE_DP == B_send) ? (int)sizeof(double) : (DENSE_SP == B_send) ? (int)sizeof(float) : 2,
+                    descA->mb, descA->mb, B, descA->mb, (float *)B_s, descA->mb,
+                    stream_found->fp8_scale + 4, cuda_stream->cuda_stream );
+            float alpha_e = -1.0f, beta_e = 1.0f;
+            status = cublasSgemm( handle, CUBLAS_OP_N, CUBLAS_OP_T,
+                    tempmm, descA->mb, descA->mb,
+                    &alpha_e, (float *)A_s, descA->mb,
+                              (float *)B_s, descA->mb,
+                    &beta_e,  (float *)C, ldam );
+            if( CUBLAS_STATUS_SUCCESS != status ) {
+                fprintf(stderr, "cublasSgemm failed in the emulated FP8 GEMM: cublas status %d\n", (int)status);
+                HICMA_GPU_TIME_RETURN;
+            }
+        } else {
+
         /* Operands are FP8 scaled per tile by a power of two (unless
          * --fp8_scaling 0), in the layout cuBLASLt takes (transposed, padded
          * to fp8_ld); matmulDesc_scaled multiplies the product by 1/s_A and
@@ -3928,6 +3983,7 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
         if( use_padded_fp8 ) {
             sub_float_from_float_ld_GPU(tempmm, descA->mb, C_s, fp8_ld, C, ldam, cuda_stream->cuda_stream);
         }
+        } /* !lp_emulated */
 
         //printf("FP8_GEMM %d %d %d\n", m, n, k);
 
@@ -4312,6 +4368,43 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
             HICMA_GPU_TIME_RETURN;
         }
 
+        if( params_tlr->lp_emulated ) {
+            /* Emulation: round A and B by value to the format of the tier and
+             * run the GEMM in FP32 */
+            hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+            hicma_parsec_lp_emulate_operand( params_tlr,
+                    (DENSE_DP == Aprecision) ? (int)sizeof(double) : (int)sizeof(float),
+                    tempmm, descA->mb, A, ldam, (float *)A_s, ldam,
+                    stream_found->fp8_scale, cuda_stream->cuda_stream );
+            hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+            hicma_parsec_lp_emulate_operand( params_tlr,
+                    (DENSE_DP == Bprecision) ? (int)sizeof(double) : (int)sizeof(float),
+                    tempnn, descA->mb, B, ldan, (float *)B_s, ldan,
+                    stream_found->fp8_scale + 4, cuda_stream->cuda_stream );
+            if( DENSE_DP == params_tlr->decisions[idx_C] ) {
+                float alpha_e = 1.0f, beta_e = 0.0f;
+                status = cublasSgemm( handle, CUBLAS_OP_N, CUBLAS_OP_T,
+                        tempmm, tempnn, descA->mb,
+                        &alpha_e, (float *)A_s, ldam, (float *)B_s, ldan,
+                        &beta_e,  (float *)C_s, ldam );
+            } else {
+                float alpha_e = -1.0f, beta_e = 1.0f;
+                status = cublasSgemm( handle, CUBLAS_OP_N, CUBLAS_OP_T,
+                        tempmm, tempnn, descA->mb,
+                        &alpha_e, (float *)A_s, ldam, (float *)B_s, ldan,
+                        &beta_e,  (float *)C, ldam );
+            }
+            if( CUBLAS_STATUS_SUCCESS != status ) {
+                fprintf(stderr, "cublasSgemm failed in the emulated FP8 GEMM: cublas status %d\n", (int)status);
+                HICMA_GPU_TIME_RETURN;
+            }
+            if( DENSE_DP == params_tlr->decisions[idx_C] ) {
+                sub_float_from_double_GPU(tempmm, tempnn, C_s, C, cuda_stream->cuda_stream);
+            } else {
+                params_tlr->decisions[idx_C] = DENSE_SP;
+            }
+        } else {
+
         /* Convert A and B to FP8 (transposed, padded to fp8_ld), each scaled
          * by a power of two from its largest entry unless --fp8_scaling 0;
          * matmulDesc_scaled multiplies the product by the inverse scales. */
@@ -4363,6 +4456,7 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
             }
             params_tlr->decisions[idx_C] = DENSE_SP;
         }
+        } /* !lp_emulated */
 #endif
 
     //} else if( DENSE_FP4 == new_decision ){

@@ -16,6 +16,11 @@ if( HICMA_PARSEC_HAVE_CUDA )
     add_executable(testing_gemm_gpu testing_gemm_gpu.cu)
     target_link_libraries(testing_gemm_gpu ${LD_LIB_CUDA_TARGETS})
    
+    # MX formats: rounding, encoding and the admissibility bound (any CUDA GPU)
+    add_executable(testing_mx_quant testing_mx_quant.cu ${CMAKE_SOURCE_DIR}/src/core/hicma_parsec_mx.cu)
+    target_include_directories(testing_mx_quant PRIVATE ${CMAKE_SOURCE_DIR}/src/core)
+    target_link_libraries(testing_mx_quant ${LD_LIB_CUDA_TARGETS})
+
     # Executable testing_gpu_bandwidth
     add_executable(testing_gpu_bandwidth testing_gpu_bandwidth.cpp)
     target_link_libraries(testing_gpu_bandwidth ${LD_LIB_CUDA_TARGETS})

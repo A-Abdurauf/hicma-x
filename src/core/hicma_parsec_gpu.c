@@ -351,6 +351,9 @@ void workspace_memory_free( parsec_potrf_workspace_t *ws)
                 cublasLtMatmulPreferenceDestroy(ws->gpu_workspace[i].stream_workspace[j].pref);
                 cublasLtMatmulDescDestroy(ws->gpu_workspace[i].stream_workspace[j].matmulDesc_scaled);
                 cudaFree(ws->gpu_workspace[i].stream_workspace[j].fp8_scale);
+            } else if( NULL != ws->gpu_workspace[i].stream_workspace[j].fp8_scale ) {
+                /* Emulated FP8 tier */
+                cudaFree(ws->gpu_workspace[i].stream_workspace[j].fp8_scale);
             }
 #endif
             /*******************************/
@@ -647,7 +650,14 @@ void gpu_temporay_buffer_init( hicma_parsec_data_t *data, hicma_parsec_params_t 
             /* FP8: only when FP8 GEMMs will run (fp8_enabled); otherwise the
              * handles stay NULL and the 32 MB cuBLASLt workspace per stream is
              * not allocated */
-            if( params->fp8_enabled ) {
+            if( params->lp_emulated ) {
+                /* Emulated in FP32: no cuBLASLt, only the scale buffer the
+                 * emulation of the per-tile scaled conversion writes */
+                float *fp8_scale = NULL;
+                HICMA_GPU_HANDLE_CHECK(cudaSuccess == cudaMalloc((void **)&fp8_scale, 8 * sizeof(float)), "FP8 scale buffer");
+                HICMA_GPU_HANDLE_CHECK(cudaSuccess == cudaMemset(fp8_scale, 0, 8 * sizeof(float)), "FP8 scale buffer");
+                data->ws_gpu->gpu_workspace[i].stream_workspace[j].fp8_scale = fp8_scale;
+            } else if( params->fp8_enabled ) {
                 // lightHandle
                 cublasLtHandle_t lightHandle;
                 cublasLtCreate(&lightHandle);

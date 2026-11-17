@@ -177,6 +177,7 @@ if(HICMA_PARSEC_HAVE_CUDA)
         list(APPEND SRC 
             core/hicma_parsec.cu 
             core/hicma_parsec_stochastic_rounding.cu
+            core/hicma_parsec_mx.cu
             core/hamming_distance.cu
         )
         message(STATUS "Adding CUDA files with CUTLASS support")
@@ -184,6 +185,7 @@ if(HICMA_PARSEC_HAVE_CUDA)
         list(APPEND SRC
             core/hicma_parsec.cu
             core/hicma_parsec_stochastic_rounding.cu
+            core/hicma_parsec_mx.cu
         )
         message(STATUS "Adding CUDA files")
     endif(ENABLE_CUTLASS)

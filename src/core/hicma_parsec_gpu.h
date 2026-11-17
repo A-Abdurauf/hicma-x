@@ -609,6 +609,19 @@ void hicma_fp8_scaled_convert_GPU( int src_elem_size, int nrows, int ncols,
                 float *scale, int scaling,
                 cudaStream_t stream );
 
+/**
+ * @brief Emulation of hicma_fp8_scaled_convert_GPU: T = the values its FP8
+ *        codes stand for (scale undone), in FP32 and in the layout of S
+ *
+ * An FP32 GEMM on T is the emulation of the scaled FP8 GEMM, up to the order
+ * of the accumulation.
+ */
+void hicma_fp8_scaled_emulate_GPU( int src_elem_size, int nrows, int ncols,
+                const void *S, int lds,
+                float *T, int ldt,
+                float *scale, int scaling,
+                cudaStream_t stream );
+
 /* ============================================================================
  * GPU matrix generation and manipulation
  * ============================================================================ */
