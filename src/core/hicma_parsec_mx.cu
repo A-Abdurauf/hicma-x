@@ -15,6 +15,8 @@
 #include "hicma_parsec_mx.h"
 
 #define HICMA_MX_THREADS 256
+/* Threads per block of the native encode: rows of one block of 32 columns */
+#define MX_ENCODE_THREADS 128
 
 /** What the kernels need of hicma_mx_format_params_t */
 struct mx_fmt {
@@ -232,73 +234,75 @@ __device__ __forceinline__ double mx_pow2_normal(int k, double)
     return __longlong_as_double((long long)(k + 1023) << 52);
 }
 
-/* One thread per block of 32, padding included: blocks are numbered
- * row + blk * nrows, blk < ldk / 32. The 32 codes of a block are a whole
- * number of bytes in every format, so no two threads write the same byte.
- * R is the arithmetic: float, or double for FP64 sources.
+/* The entries of an operand, signed, in the arithmetic of its encode */
+__device__ __forceinline__ float mx_value_of(const float *S, size_t idx)   { return S[idx]; }
+__device__ __forceinline__ float mx_value_of(const __half *S, size_t idx)  { return __half2float(S[idx]); }
+__device__ __forceinline__ double mx_value_of(const double *S, size_t idx) { return S[idx]; }
+__device__ __forceinline__ float mx_fabs(float v)   { return fabsf(v); }
+__device__ __forceinline__ double mx_fabs(double v) { return fabs(v); }
+
+/* One block of 32 codes of one row: its first nvalid entries come from the
+ * operand, the rest is padding (code 0). R is the arithmetic: float, or
+ * double for FP64 sources. The format is known at compile time (EBITS ...
+ * MAXCODE: its exponent and mantissa bits, emax, emin, twice fmax and the
+ * code of fmax), and the kernel calls this with the literal 32 for full
+ * blocks: with the format or the count as run-time values the encode took 1.4
+ * to 2 times as long.
  * ldr = 0: codes packed along K, row after row (the tile transposed).
  * ldr > 0, formats of 8 bits: one byte per code in the layout of the tile,
- * leading dimension ldr. The 32 rows of a warp are then consecutive in the
- * reads and in the stores, which makes the encode 2.4 times cheaper when
- * several streams run. */
-template <typename T, typename R>
-__global__ void mx_encode_native_kernel( mx_fmt f, unsigned maxcode, int nrows, int ncols,
+ * leading dimension ldr; the 32 rows of a warp are then consecutive in the
+ * stores as they are in the reads. */
+template <typename T, typename R, int EBITS, int MBITS, int EMAX, int EMIN, int FMAX2, int MAXCODE>
+__device__ __forceinline__ void mx_encode_block( const int nvalid, int scale_rule, int row, int blk, int nblk,
         const T *S, int lds, uint8_t *codes, int ldk, uint8_t *scales, int ldr )
 {
-    const int nblk = ldk / HICMA_MX_BLOCK;
-    const size_t tid = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
-    if( tid >= (size_t)nrows * nblk ) return;
-    const int row = (int)(tid % nrows);
-    const int blk = (int)(tid / nrows);
     const int col0 = blk * HICMA_MX_BLOCK;
-    const int col1 = (col0 + HICMA_MX_BLOCK < ncols) ? col0 + HICMA_MX_BLOCK : ncols;
-    const int bits = f.ebits + f.mbits + 1;
-    const R fmax = (R)f.fmax;
+    const int bits = EBITS + MBITS + 1;
+    const R fmax = (R)(0.5 * FMAX2);
+    const unsigned maxcode = (unsigned)MAXCODE;
 
     /* The entries of the block, once */
     R a[HICMA_MX_BLOCK];
-    unsigned negative = 0u;
     R amax = (R)0;
-    for( int j = col0; j < col1; j++ ) {
-        const size_t idx = (size_t)j * lds + row;
-        const R v = mx_abs_of(S, idx);
-        a[j - col0] = v;
-        if( mx_negative(S, idx) ) negative |= 1u << (j - col0);
-        if( v > amax ) amax = v;
+    for( int j = 0; j < nvalid; j++ ) {
+        const R v = mx_value_of(S, (size_t)(col0 + j) * lds + row);
+        const R av = mx_fabs(v);
+        a[j] = v;
+        if( av > amax ) amax = av;
     }
 
     /* Scale: mx_scale_exp() */
     int se = 0;
     if( amax > (R)0 ) {
-        se = mx_ilog2_bits(amax) - f.emax;
-        if( HICMA_MX_SCALE_NOSAT == f.scale_rule && amax * mx_pow2(-se, amax) > fmax ) se++;
+        se = mx_ilog2_bits(amax) - EMAX;
+        if( HICMA_MX_SCALE_NOSAT == scale_rule && amax * mx_pow2(-se, amax) > fmax ) se++;
         se = se < -127 ? -127 : (se > 127 ? 127 : se);
     }
     scales[ ((size_t)(blk / 4) + (size_t)(row / 128) * (nblk / 4)) * 512
             + (row % 32) * 16 + ((row % 128) / 32) * 4 + blk % 4 ] = (uint8_t)(se + 127);
     const R inv_scale = mx_pow2(-se, amax);
 
-    /* The codes of the block are 4, 3 or 2 words of 64 bits (8, 6 or 4-bit
-     * elements), at a multiple of 8 bytes: they are stored by words. Threads
-     * of a warp are on different rows, so each store is a transaction of its
-     * own, and storing byte by byte made eight times as many. */
+    /* Packed, the codes of the block are 4, 3 or 2 words of 64 bits (8, 6 or
+     * 4-bit elements), at a multiple of 8 bytes: they are stored by words.
+     * Threads of a warp are on different rows, so each store is a transaction
+     * of its own, and storing byte by byte made eight times as many. */
     unsigned long long *p = (unsigned long long *)(codes + (size_t)row * (ldk / 8 * bits)
             + (size_t)blk * (HICMA_MX_BLOCK / 8 * bits));
     unsigned long long acc = 0ull;
     int nacc = 0;
     for( int j = 0; j < HICMA_MX_BLOCK; j++ ) {
         unsigned code = 0u;
-        if( col0 + j < col1 ) {
-            const R y = a[j] * inv_scale;
+        if( j < nvalid ) {
+            const R y = mx_fabs(a[j]) * inv_scale;
             /* mx_round(): e is the exponent of the spacing of the format at
              * y, q the number of spacings. mx_code(): with e - emin above
              * the mantissa, q carries into the exponent when it rounds up to
              * the next binade, and is the code itself below 2^emin. */
-            const int e = mx_ilog2_clip(y, f.emin);
-            const unsigned q = (unsigned)rint(y * mx_pow2_normal(f.mbits - e, y));
-            code = ((unsigned)(e - f.emin) << f.mbits) + q;
+            const int e = mx_ilog2_clip(y, EMIN);
+            const unsigned q = (unsigned)rint(y * mx_pow2_normal(MBITS - e, y));
+            code = ((unsigned)(e - EMIN) << MBITS) + q;
             if( y >= fmax || code > maxcode ) code = maxcode;
-            if( (negative >> j) & 1u ) code |= 1u << (f.ebits + f.mbits);
+            if( a[j] < (R)0 ) code |= 1u << (EBITS + MBITS);
         }
         if( ldr > 0 ) {
             codes[(size_t)(col0 + j) * ldr + row] = (uint8_t)code;
@@ -312,6 +316,26 @@ __global__ void mx_encode_native_kernel( mx_fmt f, unsigned maxcode, int nrows, 
             /* The bits of the code that did not fit (6-bit elements) */
             acc = (0 != nacc) ? (unsigned long long)code >> (bits - nacc) : 0ull;
         }
+    }
+}
+
+/* One thread per block of 32, padding included: x of the grid is the row, y
+ * the block, blk < ldk / 32. The 32 codes of a block are a whole number of
+ * bytes in every format, so no two threads write the same byte. */
+template <typename T, typename R, int EBITS, int MBITS, int EMAX, int EMIN, int FMAX2, int MAXCODE>
+__global__ void mx_encode_native_kernel( int scale_rule, int nrows, int ncols,
+        const T *S, int lds, uint8_t *codes, int ldk, uint8_t *scales, int ldr )
+{
+    const int row = blockIdx.x * blockDim.x + threadIdx.x;
+    if( row >= nrows ) return;
+    const int blk = blockIdx.y, nblk = ldk / HICMA_MX_BLOCK;
+    const int left = ncols - blk * HICMA_MX_BLOCK;
+    if( left >= HICMA_MX_BLOCK ) {
+        mx_encode_block<T, R, EBITS, MBITS, EMAX, EMIN, FMAX2, MAXCODE>( HICMA_MX_BLOCK, scale_rule, row, blk, nblk,
+                S, lds, codes, ldk, scales, ldr );
+    } else {
+        mx_encode_block<T, R, EBITS, MBITS, EMAX, EMIN, FMAX2, MAXCODE>( left > 0 ? left : 0, scale_rule, row, blk, nblk,
+                S, lds, codes, ldk, scales, ldr );
     }
 }
 
@@ -485,23 +509,41 @@ static void mx_encode_native_launch( int format, int src_elem_size, int nrows, i
         exit(1);
     }
     if( nrows <= 0 || ncols <= 0 ) return;
-    const size_t nthreads = (size_t)nrows * (ldk / HICMA_MX_BLOCK);
-    const unsigned grid = (unsigned)((nthreads + HICMA_MX_THREADS - 1) / HICMA_MX_THREADS);
     const mx_fmt f = mx_fmt_of(format);
     /* Code of fmax: the largest finite code */
     const int efmax = (int)floor(log2(f.fmax));
     const unsigned maxcode = ((unsigned)(efmax - f.emin + 1) << f.mbits)
         | ((unsigned)ldexp(f.fmax, f.mbits - efmax) - (1u << f.mbits));
-    if( 8 == src_elem_size ) {
-        mx_encode_native_kernel<double, double><<<grid, HICMA_MX_THREADS, 0, stream>>>(
-                f, maxcode, nrows, ncols, (const double *)S, lds, codes, ldk, scales, ldr);
-    } else if( 4 == src_elem_size ) {
-        mx_encode_native_kernel<float, float><<<grid, HICMA_MX_THREADS, 0, stream>>>(
-                f, maxcode, nrows, ncols, (const float *)S, lds, codes, ldk, scales, ldr);
-    } else {
-        mx_encode_native_kernel<__half, float><<<grid, HICMA_MX_THREADS, 0, stream>>>(
-                f, maxcode, nrows, ncols, (const __half *)S, lds, codes, ldk, scales, ldr);
+    const dim3 grid((nrows + MX_ENCODE_THREADS - 1) / MX_ENCODE_THREADS, ldk / HICMA_MX_BLOCK);
+    /* One instance of the kernel per format and source type; the constants
+     * are checked against the table of the formats */
+#define MX_ENCODE(EB, MB, EMAX, EMIN, FMAX2, MAXCODE) do {                                              \
+        if( EB != f.ebits || MB != f.mbits || EMAX != f.emax || EMIN != f.emin                         \
+                || 0.5 * FMAX2 != f.fmax || (unsigned)MAXCODE != maxcode ) {                            \
+            fprintf(stderr, "MX: the encode kernel of %s does not match its format\n", hicma_mx_formats[format].name); \
+            exit(1);                                                                                    \
+        }                                                                                               \
+        if( 8 == src_elem_size ) {                                                                      \
+            mx_encode_native_kernel<double, double, EB, MB, EMAX, EMIN, FMAX2, MAXCODE><<<grid, MX_ENCODE_THREADS, 0, stream>>>( \
+                    f.scale_rule, nrows, ncols, (const double *)S, lds, codes, ldk, scales, ldr);       \
+        } else if( 4 == src_elem_size ) {                                                               \
+            mx_encode_native_kernel<float, float, EB, MB, EMAX, EMIN, FMAX2, MAXCODE><<<grid, MX_ENCODE_THREADS, 0, stream>>>( \
+                    f.scale_rule, nrows, ncols, (const float *)S, lds, codes, ldk, scales, ldr);        \
+        } else {                                                                                        \
+            mx_encode_native_kernel<__half, float, EB, MB, EMAX, EMIN, FMAX2, MAXCODE><<<grid, MX_ENCODE_THREADS, 0, stream>>>( \
+                    f.scale_rule, nrows, ncols, (const __half *)S, lds, codes, ldk, scales, ldr);       \
+        }                                                                                               \
+    } while(0)
+    switch( format ) {
+        case HICMA_MX_FP8_E4M3: MX_ENCODE(4, 3, 8, -6, 896, 126); break;
+        case HICMA_MX_FP6_E2M3: MX_ENCODE(2, 3, 2,  0,  15,  31); break;
+        case HICMA_MX_FP6_E3M2: MX_ENCODE(3, 2, 4, -2,  56,  31); break;
+        case HICMA_MX_FP4_E2M1: MX_ENCODE(2, 1, 2,  0,  12,   7); break;
+        default:
+            fprintf(stderr, "MX: no encode kernel for format %d\n", format);
+            exit(1);
     }
+#undef MX_ENCODE
 }
 
 void hicma_mx_encode_native_GPU( int format, int src_elem_size, int nrows, int ncols,
