@@ -557,6 +557,13 @@ int hicma_parsec_potrf( parsec_context_t *parsec,
                             : HICMA_MX_BACKEND_TF32 == params->mx_backend ? "cublasGemmEx_TF32"
                             : HICMA_MX_BACKEND_CUTLASS == params->mx_backend ? "cutlass_block_scaled" : "cublasLtMatmul");
             }
+            if( params->mx_ladder_n > 0 ) {
+                fprintf(stderr, GRN"MX_LADDER GEMMs: %s= %ld", hicma_mx_formats[params->mx_format].name, params->mx_ladder_gemms[0]);
+                for( int l = 0; l < params->mx_ladder_n; l++ ) {
+                    fprintf(stderr, " %s= %ld", hicma_mx_formats[params->mx_ladder[l]].name, params->mx_ladder_gemms[l+1]);
+                }
+                fprintf(stderr, "\n"RESET);
+            }
         }
     }
 

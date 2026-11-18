@@ -358,6 +358,10 @@ void workspace_memory_free( parsec_potrf_workspace_t *ws)
             /* Native MX GEMMs */
             hicma_mx_gemm_destroy(ws->gpu_workspace[i].stream_workspace[j].mx_gemm);
             ws->gpu_workspace[i].stream_workspace[j].mx_gemm = NULL;
+            for( int l = 0; l < HICMA_MX_LADDER_MAX; l++ ) {
+                hicma_mx_gemm_destroy(ws->gpu_workspace[i].stream_workspace[j].mx_gemm_ladder[l]);
+                ws->gpu_workspace[i].stream_workspace[j].mx_gemm_ladder[l] = NULL;
+            }
             hicma_mx_gemm_destroy(ws->gpu_workspace[i].stream_workspace[j].mx_gemm_hp);
             ws->gpu_workspace[i].stream_workspace[j].mx_gemm_hp = NULL;
             hicma_mx_gemm_destroy(ws->gpu_workspace[i].stream_workspace[j].mx_gemm_sp);
@@ -661,6 +665,9 @@ void gpu_temporay_buffer_init( hicma_parsec_data_t *data, hicma_parsec_params_t 
                             params->mx_format_hp, params->mx_backend_hp, mb, mb), "native MX GEMM setup of the FP16 tier");
             }
             data->ws_gpu->gpu_workspace[i].stream_workspace[j].mx_gemm_sp = NULL;
+            for( int l = 0; l < HICMA_MX_LADDER_MAX; l++ ) {
+                data->ws_gpu->gpu_workspace[i].stream_workspace[j].mx_gemm_ladder[l] = NULL;
+            }
             if( 0 != params->mx_backend_sp ) {
                 HICMA_GPU_HANDLE_CHECK(0 == hicma_mx_gemm_create(
                             &data->ws_gpu->gpu_workspace[i].stream_workspace[j].mx_gemm_sp,
@@ -684,6 +691,11 @@ void gpu_temporay_buffer_init( hicma_parsec_data_t *data, hicma_parsec_params_t 
                 HICMA_GPU_HANDLE_CHECK(0 == hicma_mx_gemm_create(
                             &data->ws_gpu->gpu_workspace[i].stream_workspace[j].mx_gemm,
                             params->mx_format, params->mx_backend, mb, mb), "native MX GEMM setup");
+                for( int l = 0; l < params->mx_ladder_n; l++ ) {
+                    HICMA_GPU_HANDLE_CHECK(0 == hicma_mx_gemm_create(
+                                &data->ws_gpu->gpu_workspace[i].stream_workspace[j].mx_gemm_ladder[l],
+                                params->mx_ladder[l], params->mx_ladder_backend[l], mb, mb), "native MX GEMM setup of --mx_ladder");
+                }
             } else if( params->fp8_enabled ) {
                 // lightHandle
                 cublasLtHandle_t lightHandle;

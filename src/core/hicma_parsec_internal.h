@@ -386,6 +386,9 @@ typedef int64_t hicma_parsec_int64_t;  /**< Standard 64-bit integer type */
 #ifndef PRINT_CRITICAL_PATH_TIME
 #define PRINT_CRITICAL_PATH_TIME 0  /**< Print critical path timing information */
 #endif
+/** Formats --mx_ladder can add below --mx_format */
+#define HICMA_MX_LADDER_MAX 3
+
 #ifndef PRINT_KERNEL_TIME
 #define PRINT_KERNEL_TIME 0  /**< Print per-kernel/task timing information */
 #endif
@@ -668,6 +671,11 @@ typedef struct hicma_parsec_params_s {
     char *mx_format_sp_name;  /**< --mx_format_sp (experiment): the same for the GEMMs of the FP32 tier */
     int mx_format_sp;         /**< hicma_mx_format_t of --mx_format_sp, HICMA_MX_NONE without */
     int mx_backend_sp;        /**< Kernel of the GEMMs of the FP32 tier in mx_format_sp, 0 without */
+    char *mx_ladder_name;     /**< --mx_ladder: MX formats below --mx_format, separated by commas */
+    int mx_ladder_n;          /**< Number of formats of --mx_ladder */
+    int mx_ladder[HICMA_MX_LADDER_MAX];          /**< Their formats, by increasing unit roundoff */
+    int mx_ladder_backend[HICMA_MX_LADDER_MAX];  /**< Their kernels */
+    long mx_ladder_gemms[HICMA_MX_LADDER_MAX + 1]; /**< GEMMs of the low tier per format: [0] is --mx_format */
     double mx_lp_eps;         /**< --mx_lp_eps (experiment): unit roundoff the decisions use for the FP8 tier instead of that of --mx_format; 0: not set */
 
     /* ========================================================================
@@ -1003,6 +1011,7 @@ typedef struct parsec_potrf_stream_workspace_s {
     hicma_mx_gemm_t *mx_gemm;               /**< Native MX GEMMs (mx_native): operand buffers and kernel handles */
     hicma_mx_gemm_t *mx_gemm_hp;            /**< The same for the GEMMs of the FP16 tier (--mx_format_hp), NULL without */
     hicma_mx_gemm_t *mx_gemm_sp;            /**< The same for the GEMMs of the FP32 tier (--mx_format_sp), NULL without */
+    hicma_mx_gemm_t *mx_gemm_ladder[HICMA_MX_LADDER_MAX]; /**< The same for the formats of --mx_ladder */
 #endif
 
 } parsec_potrf_stream_workspace_t;

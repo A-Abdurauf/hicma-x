@@ -3070,6 +3070,25 @@ cublasStatus_t hicma_parsec_sgemm_gpu(cublasHandle_t handle,
             CUBLAS_GEMM_DEFAULT);
 }
 
+#if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT) && HAVE_FP8
+/* The native MX GEMM of a GEMM of the low tier. With --mx_ladder it runs in
+ * the format with the largest unit roundoff that the rule of the low tier
+ * (hicma_parsec_get_precision_tile) allows for its norm: the norm of C for
+ * decisions made before the factorization, ||A|| ||B|| for those made at run
+ * time. Counts the GEMMs per format. */
+static inline hicma_mx_gemm_t *hicma_parsec_mx_ladder_pick( hicma_parsec_params_t *params_tlr,
+        parsec_potrf_stream_workspace_t *stream, double norm )
+{
+    int pick = 0;
+    const double x = norm * (double)params_tlr->NT / params_tlr->norm_global;
+    for( int l = 0; l < params_tlr->mx_ladder_n; l++ ) {
+        if( x < params_tlr->fixedacc / hicma_mx_formats[params_tlr->mx_ladder[l]].u ) pick = l + 1;
+    }
+    __sync_fetch_and_add(&params_tlr->mx_ladder_gemms[pick], 1);
+    return (0 == pick) ? stream->mx_gemm : stream->mx_gemm_ladder[pick - 1];
+}
+#endif
+
 /**
  * @brief GPU implementation of POTRF (Cholesky factorization) for a single tile
  * 
@@ -3924,7 +3943,8 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
                  * format (codes and E8M0 scales of blocks of 32 along their
                  * columns) into the buffers of the stream, then
                  * C -= fl(A) * fl(B)^T accumulates in FP32 */
-                if( 0 != hicma_mx_gemm( stream_found->mx_gemm, tempmm, descA->mb, descA->mb, -1.0f,
+                if( 0 != hicma_mx_gemm( hicma_parsec_mx_ladder_pick(params_tlr, stream_found, params_tlr->norm_tile[n*params_tlr->NT+m]),
+                            tempmm, descA->mb, descA->mb, -1.0f,
                             A, A_size, descA->mb, B, B_size, descA->mb,
                             1.0f, (float *)C, ldam, cuda_stream->cuda_stream ) ) {
                     fprintf(stderr, "Native MX GEMM failed: %d %d %d\n", m, n, k);
@@ -4448,7 +4468,8 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
             if( params_tlr->mx_native ) {
                 /* Native block-scaled GEMM on A and B encoded in the MX format
                  * into the buffers of the stream, FP32 accumulation */
-                if( 0 != hicma_mx_gemm( stream_found->mx_gemm, tempmm, tempnn, descA->mb, alpha_lp,
+                if( 0 != hicma_mx_gemm( hicma_parsec_mx_ladder_pick(params_tlr, stream_found, Anorm * Bnorm),
+                            tempmm, tempnn, descA->mb, alpha_lp,
                             A, A_size, ldam, B, B_size, ldan,
                             beta_lp, C_lp, ldam, cuda_stream->cuda_stream ) ) {
                     fprintf(stderr, "Native MX GEMM failed: %d %d %d\n", m, n, k);
