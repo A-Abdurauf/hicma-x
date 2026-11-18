@@ -21,7 +21,7 @@ Status of each item is one of **done**, **running**, **to do**, **decision**
 | Scale rule: residuals under both rules, N = 40960 (campaign D) | done, section 4 item 1 |
 | Casts made faster, bit-identical output: MX encode (campaigns E, F, G), plain FP8 (H), FP16 (Q, S) | done; with every cast fixed, FP16 alone is as fast as any scaled low tier or faster (-4.3 % to 0.0 % over 22 valid runs), section 4 item 2 |
 | Tier replacement: FP16 tier in MXFP8, FP8 tier in MXFP4 (campaigns I, J; experiment, `--mx_format_hp`) | done: loses positive definiteness at 1e-2 everywhere and at 1e-4 ONLINE; residual above the requested accuracy elsewhere, section 4 item 8 |
-| MXFP16 (blocks of 32 FP16 elements with an E8M0 scale, GEMM in TF32; campaigns K, L) | done at N = 143360: same GEMM counts as FP16 and `info = 0` in all 6 cases; residuals at N = 40960 running |
+| MXFP16 (blocks of 32 FP16 elements with an E8M0 scale, GEMM in TF32; campaigns K, L) | done: same GEMM counts as FP16 and `info = 0` in all 6 cases at N = 143360; at N = 40960 its residual is within 0.4 % of FP16 in all 6 cases, and within 0.4 % with FP8, MXFP8 or MXFP4 below it (the one run that loses positive definiteness does so at the same index, 32108) |
 | FP32 tier on tensor cores: TF32 GEMM, with or without the MXFP16 cast (campaigns M, N, P, R; `--tensor_gemm 15`, experiment `--mx_format_sp`) | done: up to 4.7 times the throughput (47.7 to 221.9 Tflop/s at 1e-6 OFFLINE) at FP16-level accuracy, section 4 item 9 |
 | Intermittent segfault in the GPU warmup on aarch64 (PaRSEC lazy class init) | workaround done in `potrf_L_warmup.jdf`: 252 of 252 runs clean since (3 crashes in about 50 runs before); upstream PaRSEC report to do |
 
@@ -244,8 +244,9 @@ goes into a pull request description.
    2.8e-07), 1.0e-06 to 1.3e-06 at 1e-8 (1.8e-08 and 1.3e-08), 1.9e-07 and
    1.5e-07 at 1e-9 (4.8e-09 and 2.7e-09); no run lost positive definiteness.
    It is within the requested accuracy at 1e-4 only. The MXFP16 cast in
-   front of TF32 (`--mx_format_sp mxfp16`) adds nothing: same residual as
-   plain TF32 at N = 16384, a few percent slower.
+   front of TF32 (`--mx_format_sp mxfp16`) adds nothing: plain TF32 gives
+   the same residual within 0.2 % in all 8 cases at N = 40960 (campaign R)
+   and is 1 to 15 % faster at N = 143360.
 
 ## 5. Evidence each pull request carries
 
