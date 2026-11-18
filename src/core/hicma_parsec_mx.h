@@ -262,6 +262,19 @@ void hicma_mx_encode_native_GPU( int format, int src_elem_size, int nrows, int n
         cudaStream_t stream );
 
 /**
+ * @brief The same codes and scales, with the codes in the layout of the tile
+ *
+ * For the formats of 8 bits (MXFP8): codes[i + j * ldr] is the code of entry
+ * (i, j), for j < ldk (zero from ncols on). The scales are those of
+ * hicma_mx_encode_native_GPU, in the same layout. cuBLASLt takes these
+ * operands as they are (no transposition), and the encode costs less than
+ * half of the packed one when several streams run.
+ */
+void hicma_mx_encode_cols_GPU( int format, int src_elem_size, int nrows, int ncols,
+        const void *S, int lds, uint8_t *codes, int ldr, int ldk, uint8_t *scales,
+        cudaStream_t stream );
+
+/**
  * @brief Kernel that runs a format natively on a device, or 0 if none does
  *
  * @param[in] backend  HICMA_MX_BACKEND_AUTO, or the kernel asked for

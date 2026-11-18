@@ -208,6 +208,32 @@ static void check_encode(cudaStream_t stream, int format, int nrows, int ncols, 
     printf("%-4s %-10s encode   %d x %d, %d-byte entries, scale rule %d: %zu codes, %zu scales, %zu padding codes differ\n",
             ok ? "PASS" : "FAIL", hicma_mx_formats[format].name, nrows, ncols, elem_size, rule, bad_codes, bad_scales, bad_pad);
     if( !ok ) nb_failed++;
+    /* The codes in the layout of the tile (8-bit formats), with a leading
+     * dimension above the rows: same codes, same scales, the rest untouched */
+    if( 8 == bits ) {
+        const int ldr = nrows + 3;
+        uint8_t *c2, *s2;
+        CUDA_OK(cudaMalloc((void **)&c2, (size_t)ldr * ldk)); CUDA_OK(cudaMalloc((void **)&s2, ns_bytes));
+        CUDA_OK(cudaMemset(c2, 0xAA, (size_t)ldr * ldk)); CUDA_OK(cudaMemset(s2, 0, ns_bytes));
+        hicma_mx_encode_cols_GPU(format, elem_size, nrows, ncols, dX, nrows, c2, ldr, ldk, s2, stream);
+        CUDA_OK(cudaStreamSynchronize(stream));
+        std::vector<uint8_t> hc2((size_t)ldr * ldk), hs2(ns_bytes);
+        CUDA_OK(cudaMemcpy(hc2.data(), c2, hc2.size(), cudaMemcpyDeviceToHost));
+        CUDA_OK(cudaMemcpy(hs2.data(), s2, hs2.size(), cudaMemcpyDeviceToHost));
+        size_t bad2 = 0, out2 = 0;
+        for( int j = 0; j < ldk; j++ ) {
+            for( int i = 0; i < ldr; i++ ) {
+                const uint8_t v = hc2[(size_t)j * ldr + i];
+                if( i < nrows ) { if( v != hc1[rowbytes * i + j] ) bad2++; }
+                else if( 0xAA != v ) out2++;
+            }
+        }
+        const bool ok2 = 0 == bad2 && 0 == out2 && hs2 == hs1;
+        printf("%-4s %-10s encode   %d x %d, %d-byte entries, scale rule %d, codes in the layout of the tile: %zu codes differ, %zu written outside, scales %s\n",
+                ok2 ? "PASS" : "FAIL", hicma_mx_formats[format].name, nrows, ncols, elem_size, rule, bad2, out2, hs2 == hs1 ? "equal" : "differ");
+        if( !ok2 ) nb_failed++;
+        cudaFree(c2); cudaFree(s2);
+    }
     cudaFree(dX); cudaFree(c0); cudaFree(s0); cudaFree(c1); cudaFree(s1);
 }
 
@@ -406,6 +432,10 @@ int main(int argc, char **argv)
         { 1024, 1024, 1024, 1024 }, {  384, 1024, 1024, 1024 }, {  384,  384, 1024, 1024 },
         { 1024,  200, 1024, 1024 }, { 1000, 1000, 1000, 1000 }, {  520, 1000, 1000, 1000 },
         { 2048, 2048, 2048, 2048 }, {  100,   60,   40,  100 },
+        /* B with rows that are no multiple of 4: cuBLASLt takes it packed, next
+         * to an A in the layout of its tile (it has no algorithm when the
+         * rows of A, those of C, are no multiple of 4) */
+        { 1000,  999, 1000, 1000 }, {  384,  201, 1024, 1024 },
     };
     const int sizes[][2] = { {8, 8}, {4, 4}, {8, 4}, {2, 4} };   /* Bytes of the entries of A and B */
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
@@ -417,6 +447,7 @@ int main(int argc, char **argv)
             int ic = 0;
             for( const auto &c : cases ) {
                 const int *sz = sizes[ic++ % 4];
+                if( HICMA_MX_BACKEND_CUTLASS == b && (0 != c[0] % 4 || 0 != c[1] % 4) ) continue;
                 check_gemm(cb, stream, plan, f, b, c[0], c[1], c[2], c[3], sz[0], sz[1]);
             }
             hicma_mx_gemm_destroy(plan);

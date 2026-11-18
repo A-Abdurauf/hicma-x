@@ -6,12 +6,16 @@
  * @brief Native block-scaled GEMMs for the OCP MX formats on Blackwell
  *        (compute capability 10.0): C = alpha * fl(A) * fl(B)^T + beta * C.
  *
- * Two kernels run the operands hicma_mx_encode_native_GPU writes:
+ * Two kernels run the operands hicma_mx_encode_native_GPU or
+ * hicma_mx_encode_cols_GPU write:
  *
  * - cuBLASLt, MXFP8 only: E4M3 operands with CUBLASLT_MATMUL_MATRIX_SCALE_VEC32_UE8M0
  *   scales, the same cublasLtMatmul the per-tile-scaled FP8 GEMMs call. The
- *   codes of A (m rows of ldk) are the ldk x m matrix A^T, those of B the
- *   ldk x n matrix B^T: C = alpha * (A^T)^T * B^T + beta * C is its "TN" GEMM.
+ *   codes of an operand whose rows are a multiple of 4 are in the layout of
+ *   its tile (hicma_mx_encode_cols_GPU: m x ldk for A, n x ldk for B), and
+ *   C = alpha * A * B^T + beta * C is the "NT" GEMM: no transposition in the
+ *   encode. Other operands are packed (the ldk x m matrix A^T) and enter
+ *   transposed. The four combinations give the same bits.
  * - CUTLASS SM100 block-scaled GEMM, every format (HICMA_PARSEC_MX_CUTLASS
  *   builds). Its output is row major: the column-major m x n tile C is the
  *   row-major n x m matrix C^T = alpha * B * A^T + beta * C^T, so the kernel
@@ -40,9 +44,15 @@ extern "C" int hicma_mx_cutlass_gemm( int format, int M, int N, int Kd, float al
 
 /* Shapes of C a stream sees: full tiles and the tiles of the last row */
 #define MX_LT_PLANS 8
+/* cuBLASLt takes block-scaled FP8 operands in the layout of the tile when
+ * their rows are a multiple of 4, with a leading dimension that is a multiple
+ * of 16 (cuBLAS 13.2); 128 is the padding of the other dimension */
+#define MX_LT_OWN(rows) (0 == (rows) % 4)
+#define MX_LT_LDR(rows) (((rows) + 127) / 128 * 128)
 
 struct mx_lt_plan {
     int m, n, ldk, ldc;
+    int own[2];
     cublasLtMatmulDesc_t op;
     cublasLtMatrixLayout_t A, B, C;
     cublasLtMatmulHeuristicResult_t heur;
@@ -54,6 +64,8 @@ struct hicma_mx_gemm_s {
     /* Operands of the next GEMM: 0 is A, 1 is B */
     uint8_t *codes[2], *scales[2];
     int rows[2], cols[2];
+    /* cuBLASLt: codes in the layout of the tile (hicma_mx_encode_cols_GPU) */
+    int own[2];
     /* cuBLASLt */
     cublasLtHandle_t lt;
     void *lt_ws;
@@ -82,7 +94,8 @@ static mx_lt_plan *mx_lt_plan_get( hicma_mx_gemm_t *plan, int m, int n, int ldk,
 {
     for( int i = 0; i < plan->nb_plans; i++ ) {
         mx_lt_plan *p = &plan->plans[i];
-        if( p->m == m && p->n == n && p->ldk == ldk && p->ldc == ldc ) return p;
+        if( p->m == m && p->n == n && p->ldk == ldk && p->ldc == ldc
+                && p->own[0] == plan->own[0] && p->own[1] == plan->own[1] ) return p;
     }
     mx_lt_plan *p;
     if( plan->nb_plans < MX_LT_PLANS ) {
@@ -94,7 +107,12 @@ static mx_lt_plan *mx_lt_plan_get( hicma_mx_gemm_t *plan, int m, int n, int ldk,
     }
     memset(p, 0, sizeof(*p));
 
-    const cublasOperation_t transa = CUBLAS_OP_T, transb = CUBLAS_OP_N;
+    /* C = A * B^T. An operand in the layout of its tile (rows x ldk) is taken
+     * as it is; one with packed codes is the ldk x rows matrix of its
+     * transpose. All four combinations give the same bits. */
+    const cublasOperation_t transa = plan->own[0] ? CUBLAS_OP_N : CUBLAS_OP_T;
+    const cublasOperation_t transb = plan->own[1] ? CUBLAS_OP_T : CUBLAS_OP_N;
+    const int lda = plan->own[0] ? MX_LT_LDR(m) : ldk, ldb = plan->own[1] ? MX_LT_LDR(n) : ldk;
     const cublasLtMatmulMatrixScale_t mode = CUBLASLT_MATMUL_MATRIX_SCALE_VEC32_UE8M0;
     const void *sa = plan->scales[0], *sb = plan->scales[1];
     cublasLtMatmulPreference_t pref = NULL;
@@ -106,8 +124,10 @@ static mx_lt_plan *mx_lt_plan_get( hicma_mx_gemm_t *plan, int m, int n, int ldk,
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_B_SCALE_MODE, &mode, sizeof(mode))
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_A_SCALE_POINTER, &sa, sizeof(sa))
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_B_SCALE_POINTER, &sb, sizeof(sb))
-        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->A, CUDA_R_8F_E4M3, ldk, m, ldk)
-        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->B, CUDA_R_8F_E4M3, ldk, n, ldk)
+        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->A, CUDA_R_8F_E4M3,
+                                        plan->own[0] ? m : ldk, plan->own[0] ? ldk : m, lda)
+        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->B, CUDA_R_8F_E4M3,
+                                        plan->own[1] ? n : ldk, plan->own[1] ? ldk : n, ldb)
         && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->C, CUDA_R_32F, m, n, ldc)
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulPreferenceCreate(&pref)
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulPreferenceSetAttribute(pref, CUBLASLT_MATMUL_PREF_MAX_WORKSPACE_BYTES,
@@ -123,6 +143,7 @@ static mx_lt_plan *mx_lt_plan_get( hicma_mx_gemm_t *plan, int m, int n, int ldk,
         return NULL;
     }
     p->m = m; p->n = n; p->ldk = ldk; p->ldc = ldc;
+    p->own[0] = plan->own[0]; p->own[1] = plan->own[1];
     return p;
 }
 
@@ -229,7 +250,7 @@ int hicma_mx_gemm_create( hicma_mx_gemm_t **out, int format, int backend, int ma
 
     /* The scales start at zero: the rows past those of an operand are read by
      * the kernels, as scales of codes that are zero or out of the tile */
-    const size_t code_bytes = hicma_mx_native_code_bytes(format, max_rows, plan->max_ldk);
+    const size_t code_bytes = hicma_mx_native_code_bytes(format, MX_LT_LDR(max_rows), plan->max_ldk);
     const size_t scale_bytes = hicma_mx_native_scale_bytes(max_rows, plan->max_ldk);
     bool ok = true;
     for( int w = 0; w < 2 && ok; w++ ) {
@@ -264,7 +285,12 @@ int hicma_mx_gemm_set_operand( hicma_mx_gemm_t *plan, int which, int src_elem_si
     }
     if( HICMA_MX_BACKEND_TF32 == plan->backend ) {
         hicma_mx_cast16_GPU( src_elem_size, nrows, ncols, S, lds, plan->vals[which], plan->max_rows, NULL, 0, NULL, stream );
+    } else if( HICMA_MX_BACKEND_CUBLASLT == plan->backend && MX_LT_OWN(nrows) ) {
+        hicma_mx_encode_cols_GPU( plan->format, src_elem_size, nrows, ncols, S, lds,
+                plan->codes[which], MX_LT_LDR(nrows), hicma_mx_native_ld(ncols), plan->scales[which], stream );
+        plan->own[which] = 1;
     } else {
+        plan->own[which] = 0;
         hicma_mx_encode_native_GPU( plan->format, src_elem_size, nrows, ncols, S, lds,
                 plan->codes[which], hicma_mx_native_ld(ncols), plan->scales[which], stream );
     }
