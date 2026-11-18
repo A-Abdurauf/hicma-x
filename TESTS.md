@@ -110,7 +110,7 @@ The following options are available (use `--help` to see the complete list):
 - `--radius`: Radius
 - `--order`: Order
 - `--density`: Density
-- `--tensor_gemm`: Tensor GEMM
+- `--tensor_gemm`: Tensor GEMM, a sum of bits: 1 FP64, 2 FP32, 4 TF32, 8 FP16 operands with an FP32 result (default 11). With the TF32 bit (`--tensor_gemm 15`) the GEMMs of the FP32 tier run on tensor cores, also in the adaptive kinds 8 and 10; TF32 rounds the operands to 11 significant bits, so these GEMMs have the accuracy of FP16.
 - `--datatype_convert`: Datatype conversion
 - `--band_size_termination`: Band size termination
 - `--left_looking`: Left looking

@@ -19,10 +19,13 @@ Status of each item is one of **done**, **running**, **to do**, **decision**
 | Factorization-level identity, native vs emulated, N = 143360 (campaign A, 54 runs, and 20 with the other scale rule) | done: `info` equal in 15 of 16 pairs (one column apart in the other), GEMM counts in 15 of 16 |
 | The same with residuals, N = 40960 with `--check` (campaigns B1 in 3D, B2 in 2D, 134 runs) | done: 36 pairs, every format, residuals within 0.12 %, `info` and GEMM counts equal in all 36 |
 | Scale rule: residuals under both rules, N = 40960 (campaign D) | done, section 4 item 1 |
-| Encode kernel 3 times faster, bit-identical output; 143360 table rerun (campaign E), NB = 4096 (F) | done: MX tiers now at the throughput of FP16, section 4 item 2 |
+| Casts made faster, bit-identical output: MX encode (campaigns E, F, G), plain FP8 (H), FP16 (Q, S) | done; with every cast fixed, FP16 alone is as fast as any scaled low tier or faster (-4.3 % to 0.0 % over 22 valid runs), section 4 item 2 |
+| Tier replacement: FP16 tier in MXFP8, FP8 tier in MXFP4 (campaigns I, J; experiment, `--mx_format_hp`) | done: loses positive definiteness at 1e-2 everywhere and at 1e-4 ONLINE; residual above the requested accuracy elsewhere, section 4 item 8 |
+| MXFP16 (blocks of 32 FP16 elements with an E8M0 scale, GEMM in TF32; campaigns K, L) | done at N = 143360: same GEMM counts as FP16 and `info = 0` in all 6 cases; residuals at N = 40960 running |
+| FP32 tier on tensor cores: TF32 GEMM, with or without the MXFP16 cast (campaigns M, N, P, R; `--tensor_gemm 15`, experiment `--mx_format_sp`) | done: up to 4.7 times the throughput (47.7 to 221.9 Tflop/s at 1e-6 OFFLINE) at FP16-level accuracy, section 4 item 9 |
 | Intermittent segfault in the GPU warmup on aarch64 (PaRSEC lazy class init) | workaround done in `potrf_L_warmup.jdf`: 252 of 252 runs clean since (3 crashes in about 50 runs before); upstream PaRSEC report to do |
 
-Everything above is committed on `mx-formats`. Figures of all campaigns:
+Everything above is committed on `mx-formats` (through `574cd0a`). Figures of all campaigns:
 https://claude.ai/artifact/4yAXD4YdgnLgdTy9YATKMw (private to the author until shared).
 
 ## 2. Gate: what "identical" means
@@ -151,6 +154,31 @@ goes into a pull request description.
    operands; the conversions of `cuda_fp8.h`, `cuda_fp6.h`, `cuda_fp4.h`
    (hardware instructions) in place of the arithmetic. Encoding once per tile
    instead of once per GEMM is the storage work of section 7.
+   Third step (commit `02b1c8d`, campaign H): the plain FP8 cast stores 8
+   codes per word: 65 to 20 us unscaled, 86 to 28 us with the tile scale.
+   Per-tile FP8 then joined the MX formats, up to 9 % ahead of the FP16 tier
+   as it was then.
+   Fourth step, which reverses the conclusion (commit `574cd0a`, campaigns
+   O, Q, S). MXFP16 ran faster than FP16 although its GEMM is twice as slow
+   (TF32, 41 us against 21 us), which the kernels timed alone could not
+   explain. Timed per task inside a run (`PRINT_KERNEL_TIME`), an FP16 GEMM
+   held its stream for 220 us, and 38 us when the tiles arrive in FP16
+   already (`--datatype_convert 2`): the cast was the cost. The FP16 cast
+   launched one thread per entry, 4.2 million for a tile; it is the fastest
+   cast alone (16 us) and the slowest when PaRSEC feeds the GPU from several
+   streams, because it does not overlap with the kernels of the other
+   streams. With one thread per 16 entries (same values) the FP16 tier goes
+   from 57 to 37 us per GEMM on 8 streams, and the runs without a low tier
+   gain 22 % at 1e-2 (174.2 to 212.8 Tflop/s OFFLINE), 15 % at 1e-4 ONLINE,
+   6 % at 1e-6 ONLINE. Rerun on that build (campaign S), the scaled low tiers
+   are 4.3 % behind to level with FP16 over 22 valid runs, and FP16 alone is
+   the fastest in 5 of 6 cases (unscaled FP8 is 0.7 % ahead at 1e-4 ONLINE).
+   The three stages against FP16: -37 % to -1.5 %, then +0.4 % to +8.9 %,
+   now -4.3 % to 0.0 %. A low-tier GEMM is faster (14 us against 21 us) but
+   its cast costs 20 to 28 us per operand against 8 us for FP16, and the MX
+   and FP8 casts also transpose the tile. Lesson for every later timing: time
+   a kernel on several streams at once (`~/mx-runs/bench/streams.cu`), not
+   alone. What remains is casting once per tile (section 7).
 3. **Builds that are not ours** (to do). Upstream CI is a CPU-only build on
    ubuntu-22.04: build with `-DHICMA_PARSEC_HAVE_CUDA=OFF` and run
    `scripts/test_run.sh`. Also: CUDA without `HICMA_PARSEC_MX_CUTLASS`
@@ -184,6 +212,40 @@ goes into a pull request description.
    (`parsec_class_initialize` sets `cls_initialized` without a barrier; on
    aarch64 another thread can read it before `cls_construct_array`) with the
    backtrace we have, and reference it from pull request 1.
+   A second, unexplained fault: one run in about 500 (N = 143360, 1e-9
+   OFFLINE, TF32 with MXFP16) died in `parsec_set_up_reshape_promise` right
+   after "Convert D2S", before the factorization; the retry ran clean. Log
+   kept as `~/mx-runs/3d143k_1.0e-9_offline_t_sp_tf32_hp16.log.failed.153636`.
+8. **Tier replacement** (done, experiment). `--mx_format_hp` runs the FP16
+   tier in an MX format on the decisions made for FP16. With MXFP8 for FP16
+   and MXFP4 for FP8 (campaigns I at N = 143360, J at N = 40960): positive
+   definiteness is lost at 1e-2 in both modes under both scale rules (`info`
+   about 4100), at 1e-4 with the OCP rule, and at N = 143360 at 1e-4 ONLINE
+   with either rule. Where the run completes the residual is above the requested
+   accuracy or far above the baseline (N = 40960, no-saturation rule: 1.8e-04
+   at 1e-4 OFFLINE against 1.3e-06; 2.4e-06 to 4.0e-06 at 1e-6 against
+   2.8e-07). It is no faster than FP16 with the fixed cast (74.1 against 74.8
+   Tflop/s at 1e-4 OFFLINE, 85.5 against 86.4 at 1e-6 ONLINE). So the
+   decisions cannot be reused one tier down; an MX-aware decision rule would
+   be needed, and the switch stays out of the pull requests.
+9. **FP32 tier on tensor cores** (done; decision in section 6). cuBLAS runs
+   the FP32 GEMM without tensor cores (485 us at 2048^3 against 41 us in
+   TF32), and at 1e-4 and tighter the FP32 tier is where the time goes. Two
+   findings. First, `--tensor_gemm` with the TF32 bit had no effect in the
+   adaptive modes: the decision code overwrites the per-tile mask with
+   `MASK_FP32`. Fixed at the three FP32 GEMM call sites (commit `528e815`);
+   `--tensor_gemm 15` now puts the FP32 tier on TF32. Second, the gain at
+   N = 143360 (Tflop/s, FP16 cast fixed, FP16 tier kept): 1e-4 OFFLINE 74.8
+   to 216.7, ONLINE 161.0 to 210.0; 1e-6 OFFLINE 47.7 to 221.9, ONLINE 86.4
+   to 211.5; 1e-8 OFFLINE 32.2 to 47.4, ONLINE 48.3 to 105.8. The price is
+   accuracy: TF32 rounds operands to 11 significant bits, so the FP32 tier
+   computes at FP16 level. Residuals at N = 40960 with the MXFP16 cast
+   (campaign N): 1.6e-05 at both 1e-4 and 1e-6 (baselines 1.3e-06 and
+   2.8e-07), 1.0e-06 to 1.3e-06 at 1e-8 (1.8e-08 and 1.3e-08), 1.9e-07 and
+   1.5e-07 at 1e-9 (4.8e-09 and 2.7e-09); no run lost positive definiteness.
+   It is within the requested accuracy at 1e-4 only. The MXFP16 cast in
+   front of TF32 (`--mx_format_sp mxfp16`) adds nothing: same residual as
+   plain TF32 at N = 16384, a few percent slower.
 
 ## 5. Evidence each pull request carries
 
@@ -214,6 +276,19 @@ by `~/mx-runs/summ.sh` and `collect.py`. Single runs are reported as single runs
    fork as the earlier pull requests went.
 6. **Default CUDA architectures**: add `100a` to the default list when the
    toolkit knows it, or leave it to the GB200 script.
+7. **The two fixes that are not about MX**: the FP16 cast (`574cd0a`, up to
+   22 % on any FP16-tier run) and the TF32 bit of `--tensor_gemm` in the
+   adaptive modes (`528e815`). Recommendation: send them first, as pull
+   request 0, on their own; they touch a few lines, need no Blackwell, and
+   are the largest measured gains of this work.
+8. **TF32 for the FP32 tier**: leave it a switch the user sets
+   (`--tensor_gemm 15`), or teach the decision rule that a TF32 GEMM is an
+   FP16-accuracy GEMM so that it is chosen only where FP16 would be.
+   Recommendation: the switch only, documented with its accuracy.
+9. **MXFP16 and the experiment switches** (`--mx_format_hp`,
+   `--mx_format_sp`): keep on `mx-formats`, out of the pull requests.
+   MXFP16 matches FP16 in decisions and `info` and is slower than FP16 with
+   the fixed cast (188.9 to 191.4 against 208.2 to 212.8 Tflop/s at 1e-2).
 
 ## 7. After the pull requests (unchanged from the handoff)
 
@@ -221,18 +296,26 @@ MX send and storage arena (encode once per tile), the error-controlled storage
 rule on `hicma_mx_scan_GPU`, TRSM and SYRK in MX, the CPU path. None of it
 starts before pull request 3 is merged or explicitly parked.
 
+Two measurements order this list. Casting per GEMM is what keeps the low
+tiers at or under FP16 (section 4 item 2), so storage in the format comes
+first. And in an FP16-only run at N = 143360 the TRSMs hold the streams for
+7.5 s against 12.0 s for all GEMMs (2415 TRSMs of about 2.6 ms each, 54740
+GEMMs; SYRK 1.6 s, POTRF 0.1 s): once the GEMM casts are gone, TRSM is the
+next bottleneck.
+
 ## 8. Risks
 
 - **The formats, not the hardware, may be the limit.** If MX formats lose
   positive definiteness at accuracies where per-tile FP8 holds, the native
   path is correct and still not useful as is; section 4 item 1 is there to
   find out before the pull request claims anything.
-- **Only a small speedup to claim yet.** The target of the handoff is "faster and less
-  memory at the same accuracy". Today the MX tiers run at the throughput of
-  FP16 or a few percent above it (campaign G: up to 9 % at 1e-4 ONLINE)
-  and store nothing in MX. Pull request 3 can claim correctness, identity
-  with the emulation and a modest gain where the low tier takes most GEMMs;
-  a large one needs the storage work of section 7.
+- **No speedup to claim yet.** The target of the handoff is "faster and less
+  memory at the same accuracy". With every cast fixed the MX tiers run at
+  the throughput of FP16 or up to 4.3 % under it (campaign S), and store
+  nothing in MX. The gains reported earlier (campaign G, up to 9 %) were
+  measured against an FP16 tier slowed by its own cast. Pull request 3 can
+  claim correctness and identity with the emulation, not speed; speed needs
+  the storage work of section 7.
 - **No Blackwell in upstream CI.** Pull request 3 can only be tested by us.
   `testing_mx_native` skips itself on other GPUs; `testing_mx_quant` and the
   emulation are what others can run.
