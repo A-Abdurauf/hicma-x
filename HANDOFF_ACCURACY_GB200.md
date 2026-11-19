@@ -7,6 +7,11 @@ show so far, and what is unfinished. The earlier handoff
 the code and the throughput work; this file covers the accuracy campaign of
 19 November only.
 
+**State at hand-over (19 November, 13:30):** every queued run has ended, no job
+is in the queue, and everything listed in section 4 is pushed. 2,772 runs have
+a result. Not run: Matérn at N = 65,536 (deferred), the last 31 runs at
+N = 57,344 (skipped on request), and the variants switched off (section 4).
+
 ## 1. The question
 
 HiCMA-X runs a mixed-precision tile Cholesky. Each GEMM runs in FP64, FP32,
@@ -57,9 +62,9 @@ One line per group. "4 sets" = FP16 only (`nofp8`), FP8 unscaled
 | Paper Fig. 3 | 3D sq-exp (problem 3) | 8,192 to 65,536, step 8,192 | 1,024 | 1e-4, 1e-6, 1e-8 | 4 sets + MXFP6 E2M3, MXFP6 E3M2, MXFP4, NVFP4 | complete, 384 runs |
 | Paper Table I | 3D sq-exp | 102,400 | 1,024 | 1e-4, 1e-6, 1e-8 | 2 sets | removed on request; 4 runs exist |
 | Matérn grid | problems 8 and 4 | 16,384, 32,768 | 512, 1,024, 2,048 | 1e-2 to 1e-9 | 4 sets + `mxfp8_nosat` | complete |
-| Matérn grid | problems 8 and 4 | 24,576, 40,960, 49,152, 57,344 | 512, 1,024, 2,048 | 1e-2 to 1e-6 | 4 sets | complete or in its last runs, see MANIFEST |
+| Matérn grid | problems 8 and 4 | 24,576, 40,960, 49,152, 57,344 | 512, 1,024, 2,048 | 1e-2 to 1e-6 | 4 sets | complete, except the last 31 runs at 57,344 (tiles 1,024 and 2,048), skipped on request: `split/h57_skipped.list` |
 | Matérn SPD test | problems 8 and 4 | 143,360 (no residual) | 2,048 | 1e-2 to 1e-9 | 4 sets + `mxfp8_nosat` | complete, 160 runs |
-| Matérn, other formats | problems 8 and 4 | 40,960 | 2,048 | 1e-2 to 1e-9 | MXFP6 E2M3, MXFP6 E3M2, MXFP4, NVFP4, ladder with OCP rule, TF32; 4 sets at 1e-7 to 1e-9 | in its last runs, see MANIFEST |
+| Matérn, other formats | problems 8 and 4 | 40,960 | 2,048 | 1e-2 to 1e-9 | MXFP6 E2M3, MXFP6 E3M2, MXFP4, NVFP4, ladder with OCP rule; 4 sets at 1e-7 to 1e-9 | complete, 32 runs per variant. TF32 was switched off part-way (22 of 32 exist). |
 | Matérn N = 65,536 | problems 8 and 4 | 65,536 | 512, 1,024, 2,048 | 1e-2 to 1e-9 | 4 sets | **deferred, not run** (384 runs) |
 
 How the matrices are set:
@@ -97,7 +102,7 @@ everything except the build trees.
 | `docs/matern-accuracy/scripts/` | Copies of the run, collect and plot scripts. |
 | `docs/gb200-results/tables/` | Summary tables of the earlier campaigns (throughput, ladder, NVFP4, scaling, upstream comparison). |
 | `docs/gb200-results/scripts/` | The scripts that ran those campaigns. |
-| `docs/gb200-results/logs/mx-runs-logs-20261119.tar.xz` | All run logs up to 19 November 12:40 (3,991 files, 30 MB). |
+| `docs/gb200-results/logs/mx-runs-logs-20261119.tar.xz` | All run logs up to 19 November 12:40 (3,991 files, 30 MB); `...-part2.tar.xz` holds the logs written after that. |
 | `docs/gb200-results/page/`, `slides/`, `web-deck/` | Sources of the results page and of the two decks. |
 | `docs/mx-gb200-status.pptx` | The 31-slide status deck of 18 November (throughput study). |
 
@@ -169,7 +174,7 @@ In the paper's setup at N = 65,536, relative error:
 No run of the paper's setup lost positive definiteness, in any format.
 
 **On Matérn, only unscaled FP8 loses positive definiteness.**
-All 74 lost runs of the campaign are unscaled FP8 (52 on problem 8, 22 on
+All 76 lost runs of the campaign are unscaled FP8 (54 on problem 8, 22 on
 problem 4), at 1e-2 and 1e-3 plus one at 1e-4. They grow with N: 1 of 96 at
 16,384, 12 of 96 at 32,768, 9 of 32 at 143,360. FP16 only, scaled FP8 and
 MXFP8 (OCP) lost none, including all 96 of their runs at 143,360.
@@ -180,6 +185,13 @@ OCP rule is about 2 to 2.5 times worse than scaled FP8 at loose accuracies.
 With OFFLINE decisions almost no GEMM reaches the low tier on Matérn beyond
 1e-4 (0 to 1 % at N = 57,344), so the variants coincide there; look at
 `gemm_low` before reading a "ratio of 1" as a result.
+
+**The other formats on Matérn (N = 40,960, tile 2,048).** MXFP6 in both
+variants, MXFP4, NVFP4 and the ladder keep positive definiteness in all 32 runs
+each. With ONLINE decisions at 1e-2 they are 20 to 90 times above the FP16
+error and still 10 to 50 times inside the request; from 1e-5 on they equal
+FP16. NVFP4 is the most accurate 4-bit format, the ladder the least accurate
+scaled row. See `matern_formats_N40960`.
 
 **FP16 alone misses tight requests.** At 1e-7 to 1e-9 the run without a low
 tier is already above the requested accuracy in many cases. That comes from the
@@ -194,6 +206,9 @@ one or more output directories and reads the `M_*.txt` tables.
 |---|---|---|
 | `plots_paper.py` | `paper_fig3_reproduction` | Top row: the paper's two panels. Middle: FP16, FP8 unscaled, FP8 scaled, MXFP8. Bottom: MXFP6 E2M3, MXFP6 E3M2, MXFP4, NVFP4. It also prints our residual over the paper's per line. |
 | `plots4.py` | `matern_error_vs_size_k8`, `_k4` | Paper style for Matérn: relative error against N, colour = accuracy 1e-2 to 1e-6, ONLINE solid, OFFLINE dashed, panels = 4 sets × 3 tile sizes; lost runs in a grey band on top. |
+| `plots4.py` with `TILES=1024` | `matern_error_vs_size_k8_tile1024`, `_k4_tile1024` | The same for one tile size, wide: the version used on slides. |
+| `plots_paper.py` (second output) | `paper_fig3_slide` | One row for slides: the paper's FP8 panel next to ours with FP8 unscaled, FP8 scaled, MXFP8. |
+| `plots5.py` | `matern_formats_N40960` | Every format as the low tier at N = 40,960, tile 2,048: relative error and share of low-tier GEMMs per cell, coloured by the ratio to FP16. Reads `results_all.csv`. |
 | `plots3.py` | `fig5_error_vs_N_*` | Earlier style: one line per accuracy 1e-2 to 1e-9, one hue. |
 | `plots2.py` | `fig1_*`, `fig2_close_to_fp16_*`, `fig3_summary` | Error against requested accuracy per size; each low tier's error over the FP16 error as a table of cells; counts of lost runs. |
 | `consolidate.py` | `results_all.csv`, `remaining.list`, `MANIFEST.txt` | Rebuilds the table from the per-node tables. |
@@ -230,8 +245,10 @@ Figures the owner asked about that do **not** exist yet:
   submit one `par.sh` job per node. The deferred N = 65,536 lists are in
   `split/deferred/`; drop their `mxfp8_nosat` lines.
 - `~/mx-runs/matern/skip_tags` holds a pattern of variant tags that `run.sh`
-  skips without running. It currently holds the non-clamping variants. Empty
-  the file to allow them again.
+  skips without running. It currently holds the non-clamping variants and
+  `tf32`. Empty the file to allow them again. `skip_names.<hostname>` does the
+  same for exact run names on one node (used to hand runs to another node and
+  to skip the last N = 57,344 runs); delete those files before a new campaign.
 
 Run times per run with the check, four at once on a node: 11 s at 8,192, 19 s
 at 16,384, 37 s at 24,576, 68 s at 32,768, 152 s at 40,960, 237 s at 49,152,
@@ -265,9 +282,9 @@ do not.
 
 ## 9. Open items
 
-1. Confirm the campaign is complete: `MANIFEST.txt` should list no missing
-   runs outside the deferred N = 65,536 lists. Rerun `save_all.sh push` after
-   any new run.
+1. The campaign ended at 13:10 on 19 November. `MANIFEST.txt` lists as
+   missing only the deferred N = 65,536 lists and the 31 skipped runs at
+   57,344. Rerun `save_all.sh push` after any new run.
 2. Matérn at N = 65,536 (384 runs, about 3 hours on five nodes) if the owner
    wants the size axis to match the paper's.
 3. MXFP4 and NVFP4 across the whole Matérn grid: only N = 40,960 with tile
@@ -276,8 +293,14 @@ do not.
 5. The paper's Table I at N = 102,400 was started and removed on request; four
    runs exist (`M_ptab1_n*.txt`).
 6. The figures listed as missing in section 6.
-7. The decks and the results page predate this campaign. The owner has not
-   asked for them to be updated with it.
+7. The decks and the results page were updated with this campaign on
+   19 November: `docs/mx-gb200-status.pptx` (39 slides, section "Accuracy
+   study", slides 23 to 30; built from `docs/gb200-results/slides/outline.json`
+   with the ACCL slide skill, not rendered here), the results page
+   (https://claude.ai/artifact/4yAXD4YdgnLgdTy9YATKMw, its new first section,
+   source `docs/gb200-results/page/mx-gb200-results.html`) and the web deck
+   (https://claude.ai/artifact/6MdHzr1UesnyZLhNFnSvYZ, two new slides, sources
+   in `docs/gb200-results/web-deck/`). Both artifacts are private to the owner.
 8. `docs/gb200-results`, `docs/matern-accuracy`, the two handoff files and the
    plan are for the private fork only and come out before any pull request to
    upstream.

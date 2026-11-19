@@ -1,4 +1,4 @@
-Matern / paper campaign, state at 2026-11-19 13:12
+Matern / paper campaign, state at 2026-11-19 13:15
 runs with a result: 2772 (results_all.csv); positive definiteness lost in 76
 runs listed without a result: 415 (remaining.list) by list: {'h57.list': 31, 'h65.list': 240, 'r65.list': 144}
 results whose log file is missing: 0

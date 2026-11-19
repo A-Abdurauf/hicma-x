@@ -351,6 +351,82 @@
   },
   {
    "layout": "Section",
+   "title": "Accuracy study"
+  },
+  {
+   "layout": "Title and content",
+   "title": "What the accuracy study ran",
+   "topic": "Scope",
+   "bullets": [
+    "Paper setup: 3D squared exponential, tile 1,024",
+    "Matérn (1, 0.1, 0.5) in 2D and 3D, tiles 512 to 2,048",
+    "N = 8,192 to 65,536 with the residual check",
+    "Low tier: FP8 unscaled, FP8 scaled, MXFP8, more",
+    "OFFLINE and ONLINE, OCP scale rule only",
+    "2,772 factorizations on five GB200 nodes"
+   ],
+   "notes": "Run on 19 November. The paper is Right Precision, Right Place: its Fig. 3 uses the 3D squared exponential matrix with tile 1,024, N from 8,192 to 65,536 and accuracies 1e-4, 1e-6 and 1e-8. The Matern matrices are problem 8 (2D Matern, built with GSL) and problem 4 (3D exponential, which is the Matern kernel at nu 0.5), both with sigma 1, beta 0.1, nu 0.5 and the code's default nugget of 0.1. Matern sizes: 16,384 to 57,344 with the residual, and 143,360 for positive definiteness only. Unscaled FP8 is the low-precision baseline; FP16 only is the reference. N = 65,536 on Matern is deferred, and the last 31 runs at 57,344 were skipped."
+  },
+  {
+   "layout": "Figure",
+   "title": "The paper's accuracy figure reproduces",
+   "topic": "Paper",
+   "image": "/home/aabdurakhmanov/hicma-x-mx/docs/matern-accuracy/paper_fig3_slide.png",
+   "caption": "**Figure 5**  Left: the paper's FP8 panel. Then GB200 with the same options: FP8 unscaled, FP8 scaled, MXFP8.",
+   "notes": "The paper's values were read from the vector graphics of its PDF, to about 7 percent. With unscaled FP8 our OFFLINE curves are within 2 percent of the paper's at every size from 32,768 up, including the jump at 32,768; ONLINE within 3 to 22 percent. So the paper's FP8 is unscaled FP8. Without FP8 the 1e-4 curves match within 7 percent; at 1e-6 ours is about 1.5 times higher, cause not known. At 8,192 and 16,384 most curves here are 1.3 to 3.4 times above the paper's. No run of this setup lost positive definiteness, in any format: 384 runs."
+  },
+  {
+   "layout": "Key result",
+   "topic": "Scaling",
+   "figure": "27×",
+   "statement": "lower error with FP8 scaled per tile than with the paper's unscaled FP8",
+   "caption": "1e-4 OFFLINE at N = 65,536: 1.1e-04 unscaled, 4.1e-06 scaled, 4.7e-06 MXFP8, 1.1e-06 FP16 only.",
+   "notes": "Same matrix and options as the paper, N = 65,536, tile 1,024. ONLINE at 1e-4: 1.6e-04 unscaled, 3.5e-06 scaled, 5.2e-06 MXFP8, 2.0e-06 FP16 only. At 1e-6 OFFLINE: 1.7e-05, 6.2e-07, 6.5e-07 and 2.6e-07. Even MXFP4 (1.6e-05 and 5.1e-06 at 1e-4) and NVFP4 (1.1e-05 and 2.8e-06) are well below the unscaled FP8 of the paper. MXFP8 with the OCP rule does not beat scaled FP8: equal at 1e-6 and 1e-8, 15 to 50 percent worse at 1e-4. With ONLINE decisions at 1e-6 and 1e-8 every scaled format equals FP16. At 1e-8 OFFLINE every low tier, and FP16 alone, is above the request."
+  },
+  {
+   "layout": "Figure",
+   "title": "2D Matérn: error against matrix size",
+   "topic": "Matérn 2D",
+   "image": "/home/aabdurakhmanov/hicma-x-mx/docs/matern-accuracy/matern_error_vs_size_k8_tile1024.png",
+   "caption": "**Figure 6**  Tile 1,024. Grey band: positive definiteness lost. Only unscaled FP8 loses it, at 1e-2 and 1e-3.",
+   "notes": "Columns: FP64/FP32/FP16, then with FP8 unscaled, FP8 scaled per tile, and MXFP8 with the OCP rule. The slide shows tile 1,024; the full figure has tiles 512, 1,024 and 2,048 (docs/matern-accuracy). Colour is the requested accuracy, 1e-2 to 1e-6; ONLINE solid, OFFLINE dashed, as in the paper. The scaled FP8 and MXFP8 lines are flat in N. A few lines stop at 49,152 because the last 31 runs at 57,344 were skipped. On the 2D matrix unscaled FP8 lost positive definiteness in 54 runs."
+  },
+  {
+   "layout": "Figure",
+   "title": "3D Matérn: error against matrix size",
+   "topic": "Matérn 3D",
+   "image": "/home/aabdurakhmanov/hicma-x-mx/docs/matern-accuracy/matern_error_vs_size_k4_tile1024.png",
+   "caption": "**Figure 7**  Tile 1,024, 3D matrix. Scaled FP8 and MXFP8 keep positive definiteness in every run.",
+   "notes": "Problem 4, the 3D exponential kernel, which is the Matern kernel at nu 0.5. Unscaled FP8 lost positive definiteness in 22 runs here. At N = 143,360 with tile 2,048, where there is no residual, unscaled FP8 lost it in 9 of 32 runs over both matrices (every 1e-2 and 1e-3 case and one at 1e-4), and FP16 only, scaled FP8 and MXFP8 lost none of their 96."
+  },
+  {
+   "layout": "Figure",
+   "title": "Every format as the low tier at N = 40,960",
+   "topic": "Formats",
+   "image": "/home/aabdurakhmanov/hicma-x-mx/docs/matern-accuracy/matern_formats_N40960.png",
+   "caption": "**Figure 8**  Relative error and share of GEMMs in the low tier, tile 2,048. Colour: error over the FP16-only error.",
+   "notes": "Rows: FP16 only, FP8 unscaled, FP8 scaled, then MXFP8, MXFP6 E2M3, MXFP6 E3M2, MXFP4, NVFP4 as a drop-in with the OCP rule, and the ladder that picks among MXFP8, MXFP6 and MXFP4 per GEMM. No scaled format lost positive definiteness. With OFFLINE decisions no GEMM reaches the low tier beyond 1e-4, so the rows coincide with FP16 there. With ONLINE decisions at 1e-2 the scaled formats are 20 to 90 times above FP16 but 10 to 50 times inside the request; from 1e-5 on they equal FP16. NVFP4 is the most accurate 4-bit format; the ladder is the least accurate scaled row. From 1e-7 on FP16 alone is above the request."
+  },
+  {
+   "layout": "Title and content",
+   "title": "What the accuracy study shows",
+   "topic": "Findings",
+   "bullets": [
+    "Only unscaled FP8 loses positive definiteness",
+    [
+     "76 runs lost; none with scaled FP8 or any MX format"
+    ],
+    "Scaling is the gain, per tile or per block",
+    [
+     "MXFP8 with the OCP rule: about twice the error of scaled FP8"
+    ],
+    "Scaled tiers reach FP16 accuracy from 1e-5, ONLINE",
+    "OFFLINE on Matérn sends few GEMMs below FP16"
+   ],
+   "notes": "Counts over the whole campaign: 2,772 factorizations, 76 lost positive definiteness, all of them unscaled FP8 (54 on the 2D Matern matrix, 22 on the 3D one, none on the squared exponential at the paper's accuracies). The answer to the question we set: MXFP8 does keep positive definiteness and accuracy where plain FP8 does not, but so does FP8 with one scale per tile, and MXFP8 is not more accurate than that. Open: the factor 1.5 to the paper at 1e-6 without FP8; Matern at N = 65,536; MXFP4 and NVFP4 across the whole Matern grid; a Matern case without the 0.1 nugget."
+  },
+  {
+   "layout": "Section",
    "title": "Format ladder and next steps"
   },
   {

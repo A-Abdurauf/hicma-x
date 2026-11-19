@@ -1,0 +1,17 @@
+<section id="matern" data-transition="fade">
+<p class="eyebrow">ACCURACY STUDY · MATÉRN (1, 0.1, 0.5) IN 2D AND 3D</p>
+<h2>On Matérn only unscaled FP8 loses positive definiteness; scaled FP8 and MXFP8 never do</h2>
+<div class="cols">
+<div class="card"><p class="num-warn">76 of 468</p><p class="unit">unscaled FP8 runs lost positive definiteness, at 1e-2 and 1e-3 and one at 1e-4</p></div>
+<div class="card"><p class="num">0 of 936</p><p class="unit">scaled FP8 and MXFP8 runs lost it, N = 16,384 to 143,360, tiles 512 to 2,048</p></div>
+<div class="card"><p class="num-warn">9 of 32</p><p class="unit">unscaled FP8 runs lost at N = 143,360; 1 of 96 at 16,384 and 12 of 96 at 32,768</p></div>
+</div>
+<table class="gap">
+<tr class="head"><th style="width:20%">2D, N = 40,960, ONLINE</th><th>FP16 only</th><th>FP8 unscaled</th><th>FP8 scaled</th><th>MXFP8</th><th>MXFP4</th><th>NVFP4</th></tr>
+<tr><td>1e-2</td><td>8.1e-06</td><td class="bad">not positive definite</td><td>1.8e-04</td><td>4.7e-04</td><td>7.6e-04</td><td>2.1e-04</td></tr>
+<tr><td>1e-4</td><td>1.8e-06</td><td class="bad">6.2e-04</td><td>3.2e-06</td><td>6.4e-06</td><td>6.9e-06</td><td>2.4e-06</td></tr>
+<tr><td>1e-5</td><td>5.5e-07</td><td class="bad">5.6e-05</td><td>5.9e-07</td><td>7.4e-07</td><td>8.2e-07</td><td>5.6e-07</td></tr>
+</table>
+<p class="unit">Relative error, tile 2,048, OCP scale rule. Scaling is the gain, per tile or per block: MXFP8 is about twice less accurate than scaled FP8 at loose accuracies, and all scaled tiers reach FP16 from 1e-5.</p>
+<aside>2,772 factorizations in the campaign on five GB200 nodes. The 2D matrix is the STARS-H Matern kernel (problem 8, built with GSL); the 3D one is the exponential kernel, which is the Matern kernel at nu 0.5 (problem 4). Both keep the default nugget of 0.1. With OFFLINE decisions almost no GEMM reaches the low tier on Matern beyond 1e-4. Deferred: Matern at N = 65,536, and MXFP4 and NVFP4 across the whole grid.</aside>
+</section>
