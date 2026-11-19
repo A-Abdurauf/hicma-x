@@ -25,13 +25,16 @@ out = sorted(rows.values(), key=lambda r: (r["kind"], int(r["N"]), int(r["NB"]),
 with open(M + "/results_all.csv", "w", newline="") as fh:
     w = csv.DictWriter(fh, fieldnames=list(out[0].keys())); w.writeheader(); w.writerows(out)
 # runs listed but without a result
-lists = [f for f in glob.glob(M + "/*.list") if os.path.basename(f) not in ("smoke.list", "p1.list", "p2.list", "p3.list", "ptab1.list")]
+lists = [f for f in glob.glob(M + "/*.list") if os.path.basename(f) not in ("smoke.list", "p1.list", "p2.list", "p3.list", "ptab1.list", "remaining.list")]
 want = collections.OrderedDict()
 for f in sorted(lists):
     for l in open(f):
         p = l.split()
         if len(p) >= 5: want["_".join(p[1:5])] = (os.path.basename(f), l.strip())
-miss = [(src, l) for n, (src, l) in want.items() if n not in rows]
+skip = [re.compile(x.strip()) for x in open(M + "/skip_tags")] if os.path.exists(M + "/skip_tags") else []
+off = [(src, l) for n, (src, l) in want.items() if n not in rows and any(s.search(l.split()[4]) for s in skip)]
+open(M + "/switched_off.list", "w").write("".join(l + "\n" for _, l in off))
+miss = [(src, l) for n, (src, l) in want.items() if n not in rows and not any(s.search(l.split()[4]) for s in skip)]
 open(M + "/remaining.list", "w").write("".join(l + "\n" for _, l in miss))
 c = collections.Counter(src for src, _ in miss)
 nolog = sum(not os.path.exists(f"{R}/{n}.log") for n in rows)
@@ -40,5 +43,6 @@ with open(M + "/MANIFEST.txt", "w") as fh:
     print(f"runs with a result: {len(rows)} (results_all.csv); positive definiteness lost in {sum(r['positive_definite'] == 'no' for r in out)}", file=fh)
     print(f"runs listed without a result: {len(miss)} (remaining.list) by list: {dict(c)}", file=fh)
     print(f"results whose log file is missing: {nolog}", file=fh)
+    print(f"runs switched off (scale rule that never clamps; switched_off.list): {len(off)}", file=fh)
     for k, v in sorted(collections.Counter((r['problem'], r['N'], r['NB']) for r in out).items(), key=lambda x: (x[0][0], int(x[0][1]), int(x[0][2]))): print(f"  {k[0]:38s} N={k[1]:>6s} NB={k[2]:>4s}: {v} runs", file=fh)
 print(open(M + "/MANIFEST.txt").read())
