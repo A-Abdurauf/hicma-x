@@ -327,12 +327,16 @@ next bottleneck.
 ## 9. Update of 18 November 2026
 
 This section supersedes the earlier ones where they differ. Logs and tables are
-in `~/mx-runs` (`U_`, `X_`, `Z_`, `Z2_`, `LA_`, `Y_`, `RU_`, `SC_` files);
+in `~/mx-runs` (`U_`, `W_`, `X_`, `Z_`, `Z2_`, `LA_`, `LB_`, `Y_`, `RU_`, `SC_` files);
 scripts in `~/mx-runs/verify`.
 
 **Reproduction and upstream.** A fresh clone of the branch reproduces 76 of 76
 cases at N = 143360 (`info` and GEMM counts identical, Tflop/s within -0.9 %
-to +1.6 %). Upstream `main` from a fresh clone, same flags, no MX option: the
+to +1.6 %). At N = 40960 it reproduces 46 of 46 (40 in 3D, 6 in 2D), with the
+residual identical to every printed digit in the 45 that have one recorded.
+The build with the second round of casts and the compile-time MX encode gives
+the same residual at N = 40960 in 24 of 24 runs (FP16 only, MXFP8 with both
+scale rules, TF32; 1e-2, 1e-4, 1e-6; both decision modes). Upstream `main` from a fresh clone, same flags, no MX option: the
 residuals at N = 40960 are identical to those of the branch to every printed
 digit in 12 of 12 pairs, `info` and GEMM counts in 13 of 13 completed pairs at
 N = 143360. Upstream crashed at start-up in 4 of 30 attempts (the warm-up race
@@ -392,7 +396,25 @@ default). MXFP6 E2M3 has the unit roundoff of MXFP8, so the rungs are mxfp8,
 mxfp6_e3m2, mxfp4. At N = 143360, 83 to 90 % of the low-tier GEMMs take MXFP4
 (1e-4 run time: 2482 / 2327 / 32928 of 37737). Positive definiteness is kept
 at 1e-4, 1e-6 and 1e-8 in both modes; at 1e-2 it is lost once MXFP4 is on the
-ladder. Throughput within 1 % of FP16 alone. Residuals at N = 40960: running.
+ladder. Throughput within 1.5 % of FP16 alone, so the ladder buys no speed.
+
+Tflop/s at N = 143360 and relative error at N = 40960 (`LA_`, `LB_` files;
+scale rule that never clamps; "lost" is `info` > 0 at N = 143360):
+
+| Accuracy, decisions | FP16 only | MXFP8 | + MXFP6 E3M2 | + MXFP6 E3M2, MXFP4 |
+|---|---|---|---|---|
+| 1e-2, before the run | 238.6, 1.6e-05 | 240.6, 1.4e-04 | 234.1, 1.6e-04 | lost (53317) |
+| 1e-2, run time | 227.1, 1.6e-05 | lost (92155) | lost (35131) | lost (34926) |
+| 1e-4, before the run | 76.4, 1.3e-06 | 76.4, 3.0e-06 | 76.5, 3.0e-06 | 76.8, 4.0e-06 |
+| 1e-4, run time | 171.4, 1.5e-06 | 172.3, 2.0e-06 | 169.6, 2.4e-06 | 172.7, 2.9e-06 |
+| 1e-6, before the run | 48.0, 2.8e-07 | 48.0, 3.1e-07 | 48.1, 3.7e-07 | 48.2, 1.1e-06 |
+| 1e-6, run time | 88.9, 2.8e-07 | 88.9, 2.8e-07 | 88.6, 2.8e-07 | 89.2, 2.8e-07 |
+
+At 1e-6 with decisions before the run, MXFP4 on the ladder puts the relative
+error above the request (1.1e-06; all 23 low-tier tiles of N = 40960 take
+MXFP4). At 1e-2 with run-time decisions the N = 40960 runs keep positive
+definiteness (1.7e-04 with MXFP8 alone to 3.1e-04 with all three rungs) while
+the N = 143360 runs lose it; with the OCP scale rule it is lost at both sizes.
 
 **Four GPUs and larger sizes** (first multi-GPU runs; residual at N = 40960
 on 4 GPUs identical to 1 GPU in 6 of 6 cases; positive definiteness kept in
