@@ -82,6 +82,20 @@ for o in OUTS:
     for ext in ("png", "pdf"): f.savefig(f"{o}/paper_fig3_reproduction.{ext}", dpi=160, bbox_inches="tight")
 print("wrote paper_fig3_reproduction")
 
+# a wide one-row version for slides: the paper's FP8 panel next to ours with FP8 unscaled, FP8 scaled and MXFP8
+f2, ax2 = plt.subplots(1, 4, figsize=(17.0, 5.6), sharey=True, squeeze=False)
+panel(ax2[0][0], "Paper: FP64/FP32/FP16/FP8", lambda a, m, n: paper.get(("FP8", a, m, n)))
+panel(ax2[0][1], "GB200: FP8 unscaled", ours("fp8_unscaled"))
+panel(ax2[0][2], "GB200: FP8 scaled per tile", ours("fp8"))
+panel(ax2[0][3], "GB200: MXFP8 (OCP rule)", ours("mxfp8"))
+for ax in ax2[0]: ax.set_xlabel("Matrix Size")
+ax2[0][0].set_ylabel("Accuracy (relative residual)")
+f2.legend(handles=h, loc="upper center", ncol=6, fontsize=10.5, handlelength=3.0, bbox_to_anchor=(0.5, 1.0))
+f2.subplots_adjust(top=0.84, wspace=0.05)
+for o in OUTS:
+    for ext in ("png", "pdf"): f2.savefig(f"{o}/paper_fig3_slide.{ext}", dpi=160, bbox_inches="tight")
+print("wrote paper_fig3_slide")
+
 # ratio of our residual to the paper's, per line
 import math
 for tag, pan in (("nofp8", "FP16"), ("fp8_unscaled", "FP8"), ("fp8", "FP8"), ("mxfp8", "FP8"), ("mxfp6_e2m3", "FP8"), ("mxfp6_e3m2", "FP8"), ("mxfp4", "FP8"), ("nvfp4", "FP8")):

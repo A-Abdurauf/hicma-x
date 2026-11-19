@@ -33,6 +33,8 @@ for f in sorted(sum((glob.glob(f"{R}/matern/M_{p}.txt") for p in ("g*", "h*", "r
         D[(int(k), int(n), int(nb), acc, mode, tag)] = (float(res) if res != "-" else None, int(info))
 NS = sorted({n for (_, n, _, a, _, t) in D if n <= 65536 and a in ACCS and t in dict(VAR)})
 NBS = sorted({nb for (_, n, nb, _, _, _) in D if n <= 65536})
+SUF = ""
+if os.environ.get("TILES"): NBS = [int(x) for x in os.environ["TILES"].split(",")]; SUF = "_tile" + "_".join(map(str, NBS))     # a wide one-row version for slides
 print(len(D), "runs; sizes", NS, "tiles", NBS)
 
 def fig(k, kl):
@@ -70,6 +72,6 @@ def fig(k, kl):
            "A marker in the grey band at the top: that run lost positive definiteness (upper row ONLINE, lower row OFFLINE). Lower is better.", fontsize=9, color=INK2, va="top")
     f.subplots_adjust(top=1.0 - 1.35 / f.get_figheight(), hspace=0.16, wspace=0.05)
     for o in OUTS:
-        for ext in ("png", "pdf"): f.savefig(f"{o}/matern_error_vs_size_k{k}.{ext}", dpi=160, bbox_inches="tight")
+        for ext in ("png", "pdf"): f.savefig(f"{o}/matern_error_vs_size_k{k}{SUF}.{ext}", dpi=160, bbox_inches="tight")
     plt.close(f); print("wrote", f"matern_error_vs_size_k{k}")
 for k, kl in KINDS: fig(k, kl)
