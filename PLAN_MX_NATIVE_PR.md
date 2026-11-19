@@ -323,3 +323,97 @@ next bottleneck.
 - **CUTLASS moves.** The kernels follow CUTLASS `main` at `b2f249a`; record
   the commit in `BUILD.md` and in the pull request.
 - **Shared node.** Timings are single runs on a node other jobs can use.
+
+## 9. Update of 18 November 2026
+
+This section supersedes the earlier ones where they differ. Logs and tables are
+in `~/mx-runs` (`U_`, `X_`, `Z_`, `Z2_`, `LA_`, `Y_`, `RU_`, `SC_` files);
+scripts in `~/mx-runs/verify`.
+
+**Reproduction and upstream.** A fresh clone of the branch reproduces 76 of 76
+cases at N = 143360 (`info` and GEMM counts identical, Tflop/s within -0.9 %
+to +1.6 %). Upstream `main` from a fresh clone, same flags, no MX option: the
+residuals at N = 40960 are identical to those of the branch to every printed
+digit in 12 of 12 pairs, `info` and GEMM counts in 13 of 13 completed pairs at
+N = 143360. Upstream crashed at start-up in 4 of 30 attempts (the warm-up race
+of section 4 item 7); the branch in none of 78.
+
+**Against the initial code** (upstream `main`, N = 143360, Tflop/s; relative
+error is the residual of the N = 40960 run with the same options, the same for
+both codes):
+
+| Accuracy, decisions | Low tier | Upstream | Branch | Gain | Relative error |
+|---|---|---|---|---|---|
+| 1e-2, before the run | none | 174.2 | 239.3 | +37 % | 1.6e-05 |
+| 1e-2, before the run | FP8 per tile | 109.5 | 213.2 | +95 % | 1.4e-04 |
+| 1e-4, before the run | none | 71.2 | 76.4 | +7 % | 1.3e-06 |
+| 1e-4, before the run | FP8 per tile | 63.7 | 75.1 | +18 % | 3.0e-06 |
+| 1e-4, run time | none | 139.4 | 171.7 | +23 % | 1.5e-06 |
+| 1e-4, run time | FP8 per tile | 91.0 | 157.8 | +73 % | 2.0e-06 |
+| 1e-6, before the run | none | 47.0 | 48.0 | +2 % | 2.8e-07 |
+| 1e-6, run time | none | 81.3 | 88.6 | +9 % | 2.8e-07 |
+| 1e-6, run time | FP8 per tile | 68.3 | 86.3 | +26 % | 2.8e-07 |
+
+**Casts, second round** (`ec7e774`, `20da68e`). The four casts between FP64,
+FP32 and FP16 share one kernel with 16-byte loads (4 rows per thread); the MX
+encode has one instance per format with its parameters as template constants
+and a constant-count path for full blocks. Two operand casts of a 2048 x 2048
+tile, 8 streams at once, measured on the library functions: FP32 to FP16 17 to
+7 us, FP64 to FP32 40 to 14 us, FP32 to FP64 42 to 27 us, MX encode 26 to 11-12
+us for every format. Same bits (unit tests; residuals identical in 16 of 16
+pairs at N = 16384). cuBLASLt takes MXFP8 operands in the layout of the tile
+("NT") with the bits of "TN", when their rows are a multiple of 4; that is
+used and is worth about 1 us. The cast to FP8 with one scale per tile did not
+improve: cuBLASLt takes plain FP8 only transposed (6 write patterns tried).
+Rule kept from this: quote a kernel time only when measured on the built
+library, with several streams.
+
+**Low tiers on that build** (N = 143360): every MX format is within 1.4 % of
+FP16 alone at 1e-4 and 1e-6 (MXFP8 -0.1 % to +0.8 %, MXFP4 +0.2 % to +0.9 %),
+FP8 per tile 0.6 % to 8 % behind. So the MX tiers are level with FP16, not
+ahead; the "no speedup to claim" risk of section 8 stands, and the remaining
+case for MX is memory.
+
+**Critical path** (per-task timing, 22 runs): the longest dependency chain is
+5-9 % of the wall time; FP32 and FP64 GEMMs bind at 1e-4 and tighter, then
+TRSM (2415 solves of 2.45 ms, three times an FP64 GEMM of the same size). The
+low tier is off the critical path. With run-time decisions the GPU is idle 11
+to 26 % of the time once the GEMMs are fast.
+
+**Casting once per tile.** `--datatype_convert 2` is no gain any more: 11 %
+slower at 1e-2 with decisions before the run (185 against 208 Tflop/s, same
+build), level elsewhere. Counted on a diagnostic build: a GEMM has the first
+operand of the previous GEMM of its stream 44 to 63 % of the time and the
+second 4 to 16 %, so keeping the last cast per stream would skip about 30 % of
+the casts (24 % on 4 GPUs), an estimated 5 % of wall time at best. Not done.
+
+**Several formats in the low tier** (`--mx_ladder`, `78e6049`, off by
+default). MXFP6 E2M3 has the unit roundoff of MXFP8, so the rungs are mxfp8,
+mxfp6_e3m2, mxfp4. At N = 143360, 83 to 90 % of the low-tier GEMMs take MXFP4
+(1e-4 run time: 2482 / 2327 / 32928 of 37737). Positive definiteness is kept
+at 1e-4, 1e-6 and 1e-8 in both modes; at 1e-2 it is lost once MXFP4 is on the
+ladder. Throughput within 1 % of FP16 alone. Residuals at N = 40960: running.
+
+**Four GPUs and larger sizes** (first multi-GPU runs; residual at N = 40960
+on 4 GPUs identical to 1 GPU in 6 of 6 cases; positive definiteness kept in
+all 44 runs). Tflop/s:
+
+| Tiers, accuracy | N = 143360, 1 / 2 / 4 GPUs | N = 204800, 2 / 4 | N = 286720, 4 | Relative error |
+|---|---|---|---|---|
+| FP16 only, 1e-2 | 240 / 436 / 677 | 549 / 871 | 1020 | 1.6e-05 |
+| TF32 + FP16, 1e-4 | 233 / 422 / 664 | 535 / 858 | 994 | 1.6e-05 |
+| FP32 + FP16, 1e-4 run time | 172 / 311 / 530 | 391 / 666 | 720 | 1.5e-06 |
+| MXFP8 below FP16, 1e-4 run time | 172 / 316 / 527 | 414 / 652 | 712 | 2.0e-06 |
+| FP32 + FP16, 1e-6 | 48 / 93 / 179 | 108 / 211 | 228 | 2.8e-07 |
+
+**Hardware.** The GPUs run at 1200 MHz under load against a reported maximum
+of 1965 MHz, with no throttle reason active; every number above is at that
+clock. Changing it needs an administrator.
+
+**Still to do.** NVFP4 with MXFP8 through cuBLASLt only, so that CUTLASS stays
+optional: probed (cuBLASLt takes `CUDA_R_4F_E2M1` with `VEC16_UE4M3` scales
+only as "TN"; the scale layout is the MX one with blocks of 16), not
+implemented. Two MPI ranks, a CPU-only build and a CUDA build without CUTLASS
+are untested. Constraint from the author: nothing added may change the flow of
+the existing runs or tests; each new path sits behind its own option, and the
+comparison with upstream `main` is the check.
