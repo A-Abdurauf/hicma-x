@@ -327,7 +327,7 @@ next bottleneck.
 ## 9. Update of 18 November 2026
 
 This section supersedes the earlier ones where they differ. Logs and tables are
-in `~/mx-runs` (`U_`, `W_`, `X_`, `Z_`, `Z2_`, `LA_`, `LB_`, `Y_`, `RU_`, `SC_` files);
+in `~/mx-runs` (`U_`, `W_`, `X_`, `Z_`, `Z2_`, `LA_`, `LB_`, `Y_`, `RU_`, `SC_`, `SM_`, `NV_`, `NW_`, `NC_` files);
 scripts in `~/mx-runs/verify`.
 
 **Reproduction and upstream.** A fresh clone of the branch reproduces 76 of 76
@@ -456,9 +456,34 @@ arithmetic on the host bit for bit; native against emulated GEMM at most
 8.2e-07. On 8 streams at 2048^3: the GEMM alone 9.8 us (MXFP8 12.4, MXFP4
 through CUTLASS 10.4), encoding both operands 19.5 us (11.2 and 11.4: the
 largest magnitude of the tile is one more pass), together 32.6 us (25.3 and
-18.8). Factorizations: running.
+18.8).
 
-**Still to do.** The factorizations with NVFP4 and the build without CUTLASS
-(queued). Two MPI ranks and a CPU-only build are untested. Constraint from the author: nothing added may change the flow of
+Factorizations (`NV_`, `NW_`, `NC_` files; Tflop/s at N = 143360 on one GPU,
+relative error at N = 40960; MXFP4 with the scale rule that never clamps):
+
+| Accuracy, decisions | FP16 only | MXFP4 (CUTLASS) | NVFP4 | MXFP8 + NVFP4 |
+|---|---|---|---|---|
+| 1e-2, before the run | 238.5, 1.6e-05 | lost (53461) | 220.0, 1.5e-04 | 219.7, 2.0e-04 |
+| 1e-2, run time | 227.1, 1.6e-05 | lost (64591) | lost (126585) | lost (35037) |
+| 1e-4, before the run | 76.4, 1.3e-06 | 76.8, 3.1e-06 | 75.4, 2.0e-06 | 75.4, 3.3e-06 |
+| 1e-4, run time | 172.6, 1.5e-06 | 173.2, 2.4e-06 | 161.1, 2.0e-06 | 161.6, 2.3e-06 |
+| 1e-6, before the run | 48.0, 2.8e-07 | 48.1, 1.1e-06 | 47.8, 7.2e-07 | 47.8, 7.2e-07 |
+| 1e-6, run time | 88.7, 2.8e-07 | 89.2, 2.8e-07 | 86.9, 2.8e-07 | 86.9, 2.8e-07 |
+
+MXFP4 and NVFP4 run the same GEMMs. NVFP4 keeps positive definiteness at 1e-2
+with decisions before the run, at both sizes, where MXFP4 loses it at both,
+and stays within the request at 1e-6. Native and emulated NVFP4 agree in 6 of
+6 pairs at N = 40960 (residuals within 0.02 %). It is 1 to 8 % slower than
+FP16 alone because of the second pass of its encode; a one-pass encode (the
+codes do not depend on the scale of the tile while the scale of the block is a
+normal E4M3 number) is the way to close that.
+
+A build without CUTLASS (`-DHICMA_PARSEC_MX_CUTLASS=OFF`, `build-nocl`) passes
+the four unit-test programs, runs `--mx_format mxfp8 --mx_ladder nvfp4` with
+the same residuals to every printed digit (3.3e-06 and 2.3e-06 at 1e-4), and
+refuses the formats that need CUTLASS with a message.
+
+**Still to do.** A one-pass NVFP4 encode. Two MPI ranks and a CPU-only build
+are untested. Constraint from the author: nothing added may change the flow of
 the existing runs or tests; each new path sits behind its own option, and the
 comparison with upstream `main` is the check.
