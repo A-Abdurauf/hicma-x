@@ -433,10 +433,32 @@ all 44 runs). Tflop/s:
 of 1965 MHz, with no throttle reason active; every number above is at that
 clock. Changing it needs an administrator.
 
-**Still to do.** NVFP4 with MXFP8 through cuBLASLt only, so that CUTLASS stays
-optional: probed (cuBLASLt takes `CUDA_R_4F_E2M1` with `VEC16_UE4M3` scales
-only as "TN"; the scale layout is the MX one with blocks of 16), not
-implemented. Two MPI ranks, a CPU-only build and a CUDA build without CUTLASS
-are untested. Constraint from the author: nothing added may change the flow of
+**Upstream on several GPUs** (`SM_scaling_main.txt`; Tflop/s, upstream `main`
+then the branch, same options; relative error from N = 40960, where both codes
+give the single-GPU residual on 4 GPUs in 9 of 9 runs):
+
+| Tiers, accuracy | 143360, 2 GPUs | 143360, 4 | 204800, 4 | 286720, 4 | Relative error |
+|---|---|---|---|---|---|
+| FP16, 1e-2 | 334, 436 (+30 %) | 551, 677 (+23 %) | 680, 871 (+28 %) | 785, 1020 (+30 %) | 1.6e-05 |
+| FP16 + FP8, 1e-2 | 214, 393 (+84 %) | 377, 620 (+65 %) | 411, 753 (+83 %) | 443, 869 (+96 %) | 1.4e-04 |
+| FP32 + FP16, 1e-4 run time | 267, 311 (+17 %) | 464, 530 (+14 %) | 584, 666 (+14 %) | 675, 720 (+7 %) | 1.5e-06 |
+| the same + FP8 | 177, 284 (+60 %) | 325, 481 (+48 %) | 362, 591 (+63 %) | 386, 655 (+69 %) | 2.0e-06 |
+| FP32 + FP16, 1e-6 | 91, 93 (+2 %) | 176, 179 (+2 %) | 205, 211 (+3 %) | 220, 228 (+4 %) | 2.8e-07 |
+
+Upstream crashed at start-up in 6 of its 28 attempts in this job (rerun); the
+branch in none.
+
+**NVFP4** (`84a51ea`). `nvfp4` is a format of `--mx_format` and `--mx_ladder`:
+E2M1 elements in blocks of 16 with an E4M3 scale and one power-of-two scale per
+tile, through cuBLASLt (`CUDA_R_4F_E2M1`, `VEC16_UE4M3`, "TN" only, alpha read on
+the device). The encode and the emulation by value agree with the same
+arithmetic on the host bit for bit; native against emulated GEMM at most
+8.2e-07. On 8 streams at 2048^3: the GEMM alone 9.8 us (MXFP8 12.4, MXFP4
+through CUTLASS 10.4), encoding both operands 19.5 us (11.2 and 11.4: the
+largest magnitude of the tile is one more pass), together 32.6 us (25.3 and
+18.8). Factorizations: running.
+
+**Still to do.** The factorizations with NVFP4 and the build without CUTLASS
+(queued). Two MPI ranks and a CPU-only build are untested. Constraint from the author: nothing added may change the flow of
 the existing runs or tests; each new path sits behind its own option, and the
 comparison with upstream `main` is the check.
