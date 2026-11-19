@@ -1,0 +1,12 @@
+3d143k_1.0e-2_offline_ru_nofp8               residual=0.000000e+00 info=0      DP/SP/HP/low=0/0/54740/0            potrf_s=4.11097   Tflops=238.904257 -        -                            wall_s=19  
+OPERAND_REUSE gemms= 54740 sameA= 24988 sameB= 7349 A_is_lastB= 70 B_is_lastA= 3302 A_in_last4= 30746 B_in_last4= 18050 streams= 4
+3d143k_1.0e-2_online_ru_nofp8                residual=0.000000e+00 info=0      DP/SP/HP/low=0/0/54740/0            potrf_s=4.29353   Tflops=228.746244 -        -                            wall_s=21  
+OPERAND_REUSE gemms= 54740 sameA= 32398 sameB= 2869 A_is_lastB= 95 B_is_lastA= 2501 A_in_last4= 38572 B_in_last4= 10600 streams= 4
+3d143k_1.0e-4_offline_ru_nofp8               residual=0.000000e+00 info=0      DP/SP/HP/low=0/20415/34325/0        potrf_s=12.85851  Tflops=76.379548  -        -                            wall_s=28  
+OPERAND_REUSE gemms= 54740 sameA= 24356 sameB= 8767 A_is_lastB= 426 B_is_lastA= 3744 A_in_last4= 30071 B_in_last4= 19369 streams= 4
+3d143k_1.0e-4_online_ru_nofp8                residual=0.000000e+00 info=0      DP/SP/HP/low=0/3424/51316/0         potrf_s=5.73174   Tflops=171.349102 -        -                            wall_s=22  
+OPERAND_REUSE gemms= 54740 sameA= 33138 sameB= 2583 A_is_lastB= 152 B_is_lastA= 2587 A_in_last4= 39215 B_in_last4= 10353 streams= 4
+3d143k_1.0e-6_online_ru_nofp8                residual=0.000000e+00 info=0      DP/SP/HP/low=0/16114/38626/0        potrf_s=11.08488  Tflops=88.600584  -        -                            wall_s=28  
+OPERAND_REUSE gemms= 54740 sameA= 34473 sameB= 2142 A_is_lastB= 78 B_is_lastA= 2157 A_in_last4= 40473 B_in_last4= 9074 streams= 4
+3d143k_1.0e-2_offline_ru_g4_nofp8            residual=0.000000e+00 info=0      DP/SP/HP/low=0/0/54740/0            potrf_s=1.46101   Tflops=672.231020 -        -                            wall_s=20  
+OPERAND_REUSE gemms= 54242 sameA= 17653 sameB= 8065 A_is_lastB= 131 B_is_lastA= 2726 A_in_last4= 23684 B_in_last4= 18499 streams= 16

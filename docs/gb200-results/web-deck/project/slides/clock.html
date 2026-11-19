@@ -1,0 +1,12 @@
+<section id="clock" data-transition="fade">
+<p class="eyebrow">HARDWARE</p>
+<h2>The GPUs run at 1,200 MHz, 61% of their 1,965 MHz maximum</h2>
+<div class="cols">
+<div class="card"><p class="num-warn">1,200 MHz</p><p class="unit">clock under load, at 100% utilization</p></div>
+<div class="card"><p class="num">1,965 MHz</p><p class="unit">maximum the GPU reports</p></div>
+<div class="card"><p class="num">480–665 W</p><p class="unit">power drawn, of a 1,200 W limit; 43–47 °C</p></div>
+</div>
+<p class="note">Read from nvidia-smi during a run on gb200-016. No throttle reason is active: not thermal, not the power cap, no application clock setting. Idle GPUs sit at 120 MHz.</p>
+<p class="note">Every number in this deck was measured at 1,200 MHz. Changing the clock needs administrator rights on the node, so this is a request for the system team, followed by a remeasurement.</p>
+<aside>We do not know yet how much throughput the missing clock costs: GEMM kernels are compute bound and should gain, the casts are memory bound and should gain less. This is the first thing to ask the administrators.</aside>
+</section>

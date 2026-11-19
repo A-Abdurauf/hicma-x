@@ -1,0 +1,14 @@
+<section id="critpath" data-transition="fade">
+<p class="eyebrow">WHERE THE TIME GOES · N = 143,360 · TIMED PER TASK</p>
+<h2>FP32 and FP64 GEMMs bind first, then TRSM; the low tier is off the critical path</h2>
+<table>
+<tr class="head"><th style="width:36%">Accuracy, mode, GEMM tiers</th><th>Wall time</th><th>A GEMM is running</th><th>Only TRSM, SYRK, POTRF</th><th>GPU idle</th></tr>
+<tr><td>1e-2 OFFLINE, FP16</td><td>4.72 s</td><td>62%</td><td>36%</td><td>2%</td></tr>
+<tr><td>1e-6 OFFLINE, FP32 + FP16</td><td>20.60 s</td><td>92%</td><td>8%</td><td>0%</td></tr>
+<tr><td>1e-6 OFFLINE, TF32 + FP16</td><td>4.64 s</td><td>58%</td><td>38%</td><td>4%</td></tr>
+<tr><td>1e-8 OFFLINE, FP64 + FP32 + FP16</td><td>30.57 s</td><td>95%</td><td>5%</td><td>0%</td></tr>
+<tr><td>1e-8 ONLINE, FP64 + TF32 + FP16</td><td>9.71 s</td><td>53%</td><td>22%</td><td>26%</td></tr>
+</table>
+<p class="note">The longest dependency chain is 5–9% of the wall time in all 22 timed runs, so the limit is total GPU work, with 3 to 4 kernels in flight. Adding FP8 below FP16 changes the wall time by 0% to +7%, never faster. Each of the 2,415 TRSMs takes 2.45 ms, three times an FP64 GEMM of the same size.</p>
+<aside>This answers the question whether we were optimizing off the critical path: for the low tier, yes. What paid was on the path: the FP16 cast and TF32 for FP32. Once those are fast, TRSM kernel time equals GEMM kernel time, and with run-time decisions the GPU sits idle a quarter of the time.</aside>
+</section>

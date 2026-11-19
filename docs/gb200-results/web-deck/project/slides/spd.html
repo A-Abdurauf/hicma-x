@@ -1,0 +1,15 @@
+<section id="spd" data-transition="fade">
+<p class="eyebrow">POSITIVE DEFINITENESS · N = 143,360</p>
+<h2>Every format holds at 1e-4 and 1e-6; at 1e-2 most low tiers break</h2>
+<table>
+<tr class="head"><th style="width:34%">Low tier below FP16</th><th>1e-2 OFFLINE</th><th>1e-2 ONLINE</th><th>1e-4</th><th>1e-6</th></tr>
+<tr><td>None</td><td class="good">kept</td><td class="good">kept</td><td class="good">kept</td><td class="good">kept</td></tr>
+<tr><td>FP8, one scale per tile</td><td class="good">kept</td><td class="bad">lost at 92,152</td><td class="good">kept</td><td class="good">kept</td></tr>
+<tr><td>MXFP8, OCP scale rule</td><td class="bad">lost at 33,095</td><td class="bad">lost at 34,883</td><td class="good">kept</td><td class="good">kept</td></tr>
+<tr><td>MXFP8, no-saturation rule</td><td class="good">kept</td><td class="bad">lost at 92,155</td><td class="good">kept</td><td class="good">kept</td></tr>
+<tr><td>MXFP6 E2M3</td><td class="good">kept</td><td class="bad">lost</td><td class="good">kept</td><td class="good">kept</td></tr>
+<tr><td>MXFP4</td><td class="bad">lost</td><td class="bad">lost</td><td class="good">kept</td><td class="good">kept</td></tr>
+</table>
+<p class="note">“Lost at k” is the POTRF info: the order of the first leading minor that is no longer positive definite. Clamping in the OCP scale rule is what breaks MXFP8 at 1e-2 OFFLINE; with a rule that never clamps, MXFP8 behaves like FP8 with one scale per tile, in breakdown and in residual (within 0.5% at N = 40,960).</p>
+<aside>The 1e-4 and 1e-6 columns hold in both decision modes: 36 of 36 runs. At 1e-2 with run-time decisions every low tier fails, the existing per-tile FP8 included, so that is a property of the decision rule at that accuracy, not of MX.</aside>
+</section>

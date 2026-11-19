@@ -1,0 +1,19 @@
+<section id="tf32" data-transition="fade">
+<p class="eyebrow">FP32 TIER ON TENSOR CORES</p>
+<h2>TF32 in place of FP32: up to 4.8 times the throughput, at FP16 accuracy</h2>
+<div class="cols">
+<div class="card" style="flex:0.8"><p class="num">48.0 → 229.9</p><p class="unit">Tflop/s at 1e-6 OFFLINE, N = 143,360</p><p class="body" style="margin-top:28px">cuBLAS runs FP32 GEMMs without the tensor cores: 485 µs against 41 µs in TF32 at 2048³.</p></div>
+<div style="flex:1.2">
+<table>
+<tr class="head"><th>Requested accuracy</th><th>Baseline residual</th><th>With TF32</th><th>Within the request</th></tr>
+<tr><td>1e-4</td><td>1.3e-06</td><td>1.6e-05</td><td class="good">yes</td></tr>
+<tr><td>1e-6</td><td>2.8e-07</td><td>1.6e-05</td><td class="bad">no</td></tr>
+<tr><td>1e-8</td><td>1.8e-08</td><td>1.0e-06</td><td class="bad">no</td></tr>
+<tr><td>1e-9</td><td>4.8e-09</td><td>1.9e-07</td><td class="bad">no</td></tr>
+</table>
+<p class="unit">Residuals at N = 40,960, decisions before the factorization. No run lost positive definiteness.</p>
+</div>
+</div>
+<p class="note">The switch is --tensor_gemm 15. It had no effect in the adaptive modes before our fix, because the decisions overwrote the TF32 bit. Casting the operands to MXFP16 before TF32 gives the same residual within 0.2% and is 1 to 15% slower, so MXFP16 adds nothing here.</p>
+<aside>TF32 rounds its operands to 11 significant bits, the precision of FP16. A GEMM was sent to FP32 because FP16 was judged not accurate enough for it, so this is a different accuracy target, not a free gain. It is a valid trade at 1e-4.</aside>
+</section>

@@ -1,0 +1,443 @@
+{
+ "title": "MX formats on GB200: status",
+ "footer": "MX formats on GB200: status",
+ "mode": "light",
+ "numbered_sections": true,
+ "slides": [
+  {
+   "layout": "Title",
+   "title": "MX formats on GB200",
+   "subtitle": "What we ran and what happened",
+   "presenter": "Abdurauf Abdurakhmanov",
+   "event": "Group meeting · 19 November 2026",
+   "notes": "Three things to take away. One: the native MX GEMMs are correct and reproduce the emulation. Two: the large speedups we found are not about MX; they are the FP16 cast and TF32 for the FP32 tier. Three: the low tiers do not beat FP16 yet, and we now know why."
+  },
+  {
+   "layout": "Section",
+   "title": "Setup"
+  },
+  {
+   "layout": "Title and content",
+   "title": "What we ran: tile Cholesky on one GB200",
+   "topic": "Workloads",
+   "bullets": [
+    "Mixed-precision tile Cholesky, HiCMA-X on PaRSEC",
+    "3D covariance, N = 143,360: throughput and definiteness",
+    "3D and 2D, N = 40,960: residual check",
+    "Tiers: FP64, FP32 or TF32, FP16, then FP8 or an MX format",
+    "Accuracy 1e-2 to 1e-9, OFFLINE and ONLINE decisions",
+    "About 800 factorizations, one GPU each"
+   ],
+   "notes": "Squared exponential kernel, tiles of 2,048: 70 by 70 tiles and 54,740 GEMMs at the large size. At 143,360 there is no residual, only the POTRF info, the GEMM count per tier and the throughput; the check is O(N^3) on the CPU. Every accuracy statement comes from the 40,960 runs. Timings are single runs on a shared node; repeats land within about 1 percent."
+  },
+  {
+   "layout": "Key result",
+   "mode": "dark",
+   "topic": "GPU clock",
+   "figure": "61%",
+   "statement": "of the maximum GPU clock: 1,200 of 1,965 MHz under load",
+   "caption": "nvidia-smi on gb200-016, 18 November 2026. No throttle reason active. Every number in this deck was measured at this clock.",
+   "notes": "Under a 100 percent utilization run the GPU draws 480 to 665 W of a 1,200 W limit at 43 to 47 degrees; no thermal, power-cap or application clock reason is active. Changing the clock needs administrator rights. We do not know yet how much throughput it costs: GEMMs are compute bound and should gain, casts are memory bound and should gain less."
+  },
+  {
+   "layout": "Section",
+   "title": "Correctness"
+  },
+  {
+   "layout": "Title and content",
+   "title": "The native MX GEMMs reproduce the emulation",
+   "topic": "Identity",
+   "bullets": [
+    "52 native and emulated pairs: same outcome in all 52",
+    "Same failing index in 51 of them",
+    "Unit tests on a fresh clone: 0 failures",
+    "Fresh clone reruns: same info and GEMM counts, 122 of 122",
+    "Residuals at N = 40,960 identical in 45 of 45 reruns",
+    "New casts and encode: same bits, same residual in 22 of 22"
+   ],
+   "notes": "The fresh clone was built from the pushed branch by the install script. The 122 reruns are 76 at N = 143,360, 40 at N = 40,960 in 3D and 6 in 2D; rerun throughput at 143,360 is within minus 0.9 to plus 1.6 percent of the recorded values. Native against emulated residuals agree within 0.12 percent over 36 pairs at N = 40,960. The cast checks compare with host conversions bit for bit: aligned and misaligned tiles, edge sizes, infinities, NaN, subnormals, overflow, and guard bytes around the tile. The new MXFP8 encode is compared with the previous encoder code for code and scale for scale. With the new casts and the new encode in the factorization, the residual at N = 40,960 is identical to every printed digit in the 22 of 22 runs that have an earlier run of the same options: FP16 only and MXFP8 with both scale rules at 1e-2, 1e-4 and 1e-6, TF32 at 1e-4 and 1e-6, both decision modes. TF32 at 1e-2 had no earlier run; it gives the FP16-only residual, as it should with no FP32 GEMM at that accuracy."
+  },
+  {
+   "layout": "Two content",
+   "title": "Against upstream main, on unchanged options",
+   "topic": "Upstream",
+   "left": {
+    "subhead": "Same answers",
+    "bullets": [
+     "Residuals identical to every digit at N = 40,960",
+     "Same POTRF info and GEMM counts",
+     "Upstream crashed at start-up 4 times; the branch never did"
+    ]
+   },
+   "right": {
+    "chart": {
+     "type": "column",
+     "categories": [
+      "1e-2, FP16",
+      "1e-2, FP16 + FP8",
+      "1e-4 ONLINE, FP16 + FP8"
+     ],
+     "series": {
+      "Upstream main": [
+       174.2,
+       109.5,
+       91.0
+      ],
+      "Branch": [
+       212.4,
+       205.3,
+       156.1
+      ]
+     },
+     "y_title": "Tflop/s",
+     "number_format": "0"
+    }
+   },
+   "notes": "Both built from fresh clones with the same compiler flags. Over 12 pairs at N = 143,360 the branch is 0.5 to 88 percent faster, median 17 percent, because of the cast fixes; the smallest gain is at 1e-8, where FP64 GEMMs dominate. Twelve of twelve residuals at 40,960 are identical to every printed digit, and POTRF info and GEMM counts are identical in all 13 pairs that completed. The upstream crashes are the warm-up race in PaRSEC class initialization on aarch64 that the branch works around: 4 crashes in 30 attempts, against none in 78 reruns of the branch."
+  },
+  {
+   "layout": "Title only",
+   "title": "Positive definiteness at N = 143,360",
+   "topic": "Positive definiteness",
+   "notes": "Kept means POTRF info is 0. At 1e-4 and 1e-6 every format holds in both decision modes: 36 of 36 runs. At 1e-2 with decisions before the run, MXFP8 with the OCP scale rule loses it at minor 33,095 and MXFP4 at 39,798; clamping in the OCP rule is the cause for MXFP8, and with a rule that never clamps it behaves like FP8 with one scale per tile, in breakdown and in residual. At 1e-2 with run-time decisions every low tier fails, the existing per-tile FP8 included (at 92,152), so that is the decision rule at that accuracy, not MX."
+  },
+  {
+   "layout": "Section",
+   "title": "Performance"
+  },
+  {
+   "layout": "Title only",
+   "title": "Tflop/s against the initial code, with the relative error",
+   "topic": "Initial code",
+   "notes": "Tflop/s at N = 143,360, one run per cell. Initial code is upstream main built from a fresh clone; now is the branch with every cast fix, the second round of 18 November included. The relative error is the residual of the N = 40,960 run of the same options, because the check is O(N^3) on the CPU; it is identical for upstream and the branch to every printed digit in 12 of 12 pairs, and the second round of casts gives identical residuals in 16 of 16 pairs at N = 16,384 (its N = 40,960 reruns are in the queue). The gain is the casts only. At 1e-2 with run-time decisions the FP8 tier loses positive definiteness in both codes, at the same minor, so it is not in the table. Upstream crashed twice on the 1e-6 before-the-run case without a low tier; the row is from a third attempt."
+  },
+  {
+   "layout": "Figure",
+   "title": "Where the wall time goes",
+   "topic": "Critical path",
+   "chart": {
+    "type": "column",
+    "categories": [
+     "1e-2, FP16",
+     "1e-6, FP32 + FP16",
+     "1e-6, TF32 + FP16",
+     "1e-8, FP64 + FP32",
+     "1e-8 ONLINE, TF32"
+    ],
+    "series": {
+     "A GEMM is running": [
+      62,
+      92,
+      58,
+      95,
+      53
+     ],
+     "Only TRSM, SYRK or POTRF": [
+      36,
+      8,
+      38,
+      5,
+      22
+     ],
+     "GPU idle": [
+      2,
+      0,
+      4,
+      0,
+      26
+     ]
+    },
+    "y_title": "% of wall time",
+    "number_format": "0"
+   },
+   "caption": "**Figure 1**  Share of the wall time, N = 143,360, timed per task. Wall times: 4.7, 20.6, 4.6, 30.6 and 9.7 s.",
+   "notes": "Decisions before the run except the last case. Once FP32 runs in TF32, or at 1e-2, a GEMM is running only 50 to 62 percent of the time and TRSM kernel time equals GEMM kernel time. With run-time decisions the GPU sits idle a quarter of the time."
+  },
+  {
+   "layout": "Title and content",
+   "title": "The low tier is off the critical path",
+   "topic": "Critical path",
+   "bullets": [
+    "The dependency chain is 5–9% of the wall time",
+    "The limit is total GPU work, 3 to 4 kernels in flight",
+    "FP32 and FP64 GEMMs bind at 1e-4 and tighter",
+    "Then TRSM: 2,415 solves of 2.45 ms each",
+    "FP8 below FP16 changes wall time by 0% to +7%"
+   ],
+   "notes": "22 timed runs. The longest POTRF, TRSM, update chain is 5 to 9 percent of the wall time in all of them. A TRSM takes three times an FP64 GEMM of the same size for half the arithmetic. Adding FP8 below FP16 never made a timed run faster. What paid was on the path: the FP16 cast and TF32 for FP32."
+  },
+  {
+   "layout": "Key result",
+   "topic": "FP16 cast",
+   "figure": "+37%",
+   "statement": "from the cast fixes alone: 174 to 239 Tflop/s",
+   "caption": "N = 143,360, FP16 only at 1e-2, against upstream main. Relative error 1.6e-05 before and after (N = 40,960). First fix +22%, second round +13% more.",
+   "notes": "The old cast launched one thread per entry, 4.2 million per tile, and blocked the other GPU streams. Alone it was the fastest cast we had; with several streams, as PaRSEC drives the GPU, it was the slowest. Lesson for every later timing: time a kernel with several streams at once."
+  },
+  {
+   "layout": "Figure",
+   "title": "Cast cost per GEMM, before and now",
+   "topic": "Casts",
+   "chart": {
+    "type": "column",
+    "categories": [
+     "FP32 to FP16",
+     "FP64 to FP32",
+     "FP32 to FP64",
+     "MXFP8 encode"
+    ],
+    "series": {
+     "Before": [
+      17.2,
+      40.2,
+      41.9,
+      26.1
+     ],
+     "Now": [
+      7.4,
+      13.7,
+      27.5,
+      11.2
+     ]
+    },
+    "y_title": "µs for both operands",
+    "number_format": "0"
+   },
+   "caption": "**Figure 2**  Kernel benchmark, 2048 × 2048 tiles, 8 streams at once. Same output bits. In the factorization: +13% at 1e-2 over the first fix.",
+   "notes": "Second round, committed on 18 November: 16-byte loads in the casts, and an MX encode whose format is fixed at compile time, with a constant-count path for full blocks. That holds for every MX format: MXFP6 and MXFP4 go from 25 to 12 microseconds as well. For MXFP8 through cuBLASLt the codes also stay in the tile's own layout, which cuBLASLt accepts with the same bits; that part is worth about 1 microsecond. The cast to FP8 with one scale per tile did not improve: cuBLASLt takes plain FP8 operands only transposed. The blog from Cursor on MXFP8 kernels estimates that even an optimized quantization costs about 40 percent of the matmul, which matches."
+  },
+  {
+   "layout": "Key result",
+   "topic": "TF32",
+   "figure": "4.8×",
+   "statement": "throughput with TF32 in place of FP32, at FP16 accuracy",
+   "caption": "48.0 to 229.9 Tflop/s at 1e-6 OFFLINE, N = 143,360. Relative error 1.6e-05 against 2.8e-07: within the request at 1e-4 only.",
+   "notes": "cuBLAS runs FP32 GEMMs without the tensor cores: 485 against 41 microseconds at 2048 cubed. The switch is --tensor_gemm 15; it had no effect in the adaptive modes before our fix. Residuals at 40,960: 1.6e-05 at both 1e-4 and 1e-6 against baselines of 1.3e-06 and 2.8e-07; 1.0e-06 at 1e-8 against 1.8e-08. No run lost positive definiteness. Casting to MXFP16 first gives the same residual within 0.2 percent and is 1 to 15 percent slower."
+  },
+  {
+   "layout": "Title and content",
+   "title": "The MX tiers are level with FP16, not ahead",
+   "topic": "Low tiers",
+   "bullets": [
+    "First measurements: 37% to 1.5% behind FP16",
+    "With every cast fixed: MXFP8 and MXFP4 level with FP16",
+    [
+     "0.0% to +0.8% over 8 runs at 1e-4 and 1e-6"
+    ],
+    "FP8 per tile: 0.6% to 8% behind; its cast did not improve",
+    "Relative error at 1e-4: FP16 1.3e-06, MXFP8 3.2e-06",
+    "Tiles stay in FP64 or FP32: every GEMM casts twice"
+   ],
+   "notes": "N = 143,360, build of 18 November. At 1e-4 with run-time decisions: FP16 only 171.7 Tflop/s (relative error 1.5e-06), MXFP8 173.1 (2.5e-06), MXFP4 172.2 (3.1e-06), FP8 per tile 157.8 (2.0e-06). At 1e-6 with run-time decisions: 88.6, 88.8, 89.1 and 86.3, all at 2.8e-07. Relative errors are from N = 40,960 with the OCP scale rule. At 1e-2 MXFP8 and MXFP4 with the OCP rule lose positive definiteness, as before. Per GEMM in the kernel benchmark: FP16 tier 26 microseconds, MXFP8 25, FP8 per tile 34. The remaining case for MX is memory, and a tile size of 4,096 where the multiply weighs more."
+  },
+  {
+   "layout": "Two content",
+   "title": "Two ideas that did not pay",
+   "topic": "Negative results",
+   "left": {
+    "subhead": "MXFP16 for FP16",
+    "bullets": [
+     "Residual within 0.4% of FP16",
+     "Slower: 189–191 against 208–213 Tflop/s",
+     "Its early lead came from the slow FP16 cast"
+    ]
+   },
+   "right": {
+    "subhead": "MXFP8 for FP16, MXFP4 for FP8",
+    "bullets": [
+     "Loses positive definiteness at 1e-2",
+     "Residual 9 to 133 times that of FP16",
+     "Decisions cannot be reused one tier down"
+    ]
+   },
+   "notes": "MXFP16 is blocks of 32 FP16 elements with one scale, multiplied in TF32. Both ideas stay on the experiment branch behind their own options and are left out of the pull requests."
+  },
+  {
+   "layout": "Section",
+   "title": "Scaling"
+  },
+  {
+   "layout": "Figure",
+   "title": "One to four GPUs at N = 143,360",
+   "topic": "GPU count",
+   "chart": {
+    "type": "column",
+    "categories": [
+     "1 GPU",
+     "2 GPUs",
+     "4 GPUs"
+    ],
+    "series": {
+     "FP16 only, 1e-2": [
+      239.7,
+      435.6,
+      676.6
+     ],
+     "TF32 + FP16, 1e-4": [
+      233.0,
+      422.1,
+      664.4
+     ],
+     "FP32 + FP16, 1e-4 ONLINE": [
+      171.7,
+      311.4,
+      529.9
+     ],
+     "FP32 + FP16, 1e-6": [
+      48.0,
+      92.7,
+      178.7
+     ]
+    },
+    "y_title": "Tflop/s",
+    "number_format": "0"
+   },
+   "caption": "**Figure 3**  Relative errors (N = 40,960): 1.6e-05, 1.6e-05, 1.5e-06 and 2.8e-07, the same on four GPUs as on one.",
+   "notes": "Four GPUs give 2.8 times one GPU for the FP16 tier at 1e-2 and for TF32 at 1e-4, 3.1 times for FP32 plus FP16 at 1e-4 with run-time decisions, and 3.7 times at 1e-6, where the slow FP32 GEMMs keep every GPU busy. MXFP8 below FP16 at 1e-4 scales like FP16 alone: 172, 316 and 527 Tflop/s. The residual at N = 40,960 on four GPUs is identical to the one-GPU value to every printed digit in 6 of 6 cases. Positive definiteness kept in every run."
+  },
+  {
+   "layout": "Figure",
+   "title": "Larger matrices on four GPUs",
+   "topic": "Matrix size",
+   "chart": {
+    "type": "column",
+    "categories": [
+     "N = 143,360",
+     "N = 204,800",
+     "N = 286,720"
+    ],
+    "series": {
+     "FP16 only, 1e-2": [
+      676.6,
+      871.3,
+      1019.9
+     ],
+     "TF32 + FP16, 1e-4": [
+      664.4,
+      858.3,
+      994.1
+     ],
+     "FP32 + FP16, 1e-4 ONLINE": [
+      529.9,
+      665.8,
+      720.3
+     ],
+     "FP32 + FP16, 1e-6": [
+      178.7,
+      211.0,
+      228.0
+     ]
+    },
+    "y_title": "Tflop/s",
+    "number_format": "0"
+   },
+   "caption": "**Figure 4**  Positive definiteness kept in every run. Relative errors as in Figure 3 (N = 40,960); no residual check at these sizes.",
+   "notes": "N = 286,720 is 140 by 140 tiles and 447,580 GEMMs; the matrix is 658 GB in FP64 on the host. The factorization takes 7.7 s for the FP16 tier at 1e-2 and 34 s at 1e-6. On two GPUs at N = 286,720: 666 Tflop/s for FP16 only and 607 for TF32. MXFP8 below FP16 at 1e-4 with run-time decisions: 527, 652 and 712 Tflop/s, level with FP16 alone (530, 666, 720)."
+  },
+  {
+   "layout": "Title only",
+   "title": "Four GPUs against the initial code",
+   "topic": "Initial code",
+   "notes": "Tflop/s of upstream main, then of the branch, same options, the job alone on the node. On two GPUs at N = 143,360: 334 to 436 for FP16 only at 1e-2 (plus 30 percent), 214 to 393 with FP8 (plus 84 percent), 267 to 311 at 1e-4 with run-time decisions (plus 17 percent), 177 to 284 with FP8 (plus 60 percent), 91 to 93 at 1e-6 (plus 2 percent). The gain is that of the cast kernels, so it is largest where the low tiers run and smallest at 1e-6, where FP32 GEMMs dominate. At N = 40,960 on four GPUs both codes give the single-GPU residual in 9 of 9 runs. Upstream crashed at start-up in 6 of its 28 attempts in this job and was rerun; the branch in none. With FP8 per tile the branch is behind its own FP16-only runs on four GPUs (869 against 1,020 at N = 286,720)."
+  },
+  {
+   "layout": "Key result",
+   "mode": "dark",
+   "topic": "Peak",
+   "figure": "1,020",
+   "statement": "Tflop/s on four GB200 at N = 286,720, FP16 tier at 1e-2",
+   "caption": "Positive definiteness kept. Relative error 1.6e-05 at N = 40,960. With TF32 for FP32 at 1e-4: 994 Tflop/s, relative error 1.6e-05. GPU clock at 1,200 of 1,965 MHz.",
+   "notes": "Per GPU that is 255 Tflop/s, above the 240 of one GPU at N = 143,360: the larger problem keeps the GPUs busier. Upstream main with the same options on four GPUs at N = 286,720 gives 785 Tflop/s."
+  },
+  {
+   "layout": "Section",
+   "title": "Format ladder and next steps"
+  },
+  {
+   "layout": "Two content",
+   "title": "Several MX formats in the low tier",
+   "topic": "Format ladder",
+   "left": {
+    "subhead": "How it works",
+    "bullets": [
+     "New option --mx_ladder, off by default",
+     "Each GEMM takes the coarsest format its norm allows",
+     "Rungs: MXFP8, MXFP6 E3M2, MXFP4"
+    ]
+   },
+   "right": {
+    "subhead": "Share of the low-tier GEMMs",
+    "bullets": [
+     "N = 143,360: 83 to 90% take MXFP4",
+     "1e-4 ONLINE: 7% MXFP8, 6% MXFP6, 87% MXFP4",
+     "Positive definiteness kept at 1e-4, 1e-6 and 1e-8"
+    ]
+   },
+   "notes": "The rule is the existing norm rule of the low tier, applied per format with its unit roundoff. MXFP6 E2M3 has the unit roundoff of MXFP8, so it is not a rung of its own. At 1e-4 with run-time decisions the low tier is 37,737 of 54,740 GEMMs: 2,482 in MXFP8, 2,327 in MXFP6 E3M2, 32,928 in MXFP4. With decisions before the run: 1,557, 402 and 14,200 of 16,159. At 1e-6 with run-time decisions: 2,046, 1,900 and 19,197; at 1e-8: 1,309, 1,032 and 9,799. The default is unchanged: without --mx_ladder the low tier is the one format of --mx_format, or FP8 per tile."
+  },
+  {
+   "layout": "Title and content",
+   "title": "Four names for the runs",
+   "topic": "Names",
+   "bullets": [
+    "OFFLINE: precision set per tile before the run",
+    "ONLINE: precision set per GEMM at run time",
+    "Plain: FP32, FP16, FP8 with one scale per tile",
+    "-mx: the FP8 tier becomes MXFP8, MXFP6, MXFP4",
+    "-mx NVFP4: MXFP8 and NVFP4, cuBLASLt only",
+    "A plain run and its -mx run make the same decisions"
+   ],
+   "notes": "These are the four names of the earlier emulation figures, with the breakdown of the GEMMs per format next to each. Plain OFFLINE and ONLINE are the existing options of the code, with no MX option. The -mx runs add --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2,mxfp4: every GEMM of the FP8 tier takes the coarsest of the three formats that its norm allows. The NVFP4 variant is --mx_ladder nvfp4 and needs no CUTLASS. The decision between FP32, FP16 and the low tier is the same in a plain run and in its -mx run, so the FP32 and FP16 shares are equal; only the format inside the low tier changes."
+  },
+  {
+   "layout": "Title only",
+   "title": "OFFLINE and OFFLINE-mx: GEMMs per format",
+   "topic": "OFFLINE",
+   "notes": "Shares are of the 54,740 GEMMs at N = 143,360 on one GPU; no GEMM runs in FP64 at these accuracies. Relative error is the residual at N = 40,960 with the same options. Counts at 1e-2: FP16 21,392, low tier 33,348, of which MXFP8 1,838, MXFP6 1,467, MXFP4 30,043; with NVFP4: MXFP8 3,305, NVFP4 30,043. At 1e-4: FP32 20,415, FP16 18,166, low tier 16,159 = 1,557 + 402 + 14,200, or 1,959 + 14,200 with NVFP4. At 1e-6: FP32 38,293, FP16 7,917, low tier 8,530 = 552 + 182 + 7,796, or 734 + 7,796. OFFLINE-mx at 1e-2 loses positive definiteness at minor 53,317 (N = 143,360) and 32,091 (N = 40,960); with NVFP4 in place of MXFP6 and MXFP4 it is kept at both sizes. At 1e-6 OFFLINE-mx is above the request (1.1e-06); with NVFP4 it is within (7.2e-07). Throughput is level with plain OFFLINE at 1e-4 and 1e-6; at 1e-2 the NVFP4 run is 3 percent faster than FP8 per tile."
+  },
+  {
+   "layout": "Title only",
+   "title": "ONLINE and ONLINE-mx: GEMMs per format",
+   "topic": "ONLINE",
+   "notes": "Shares are of the 54,740 GEMMs at N = 143,360 on one GPU. Relative error is the residual at N = 40,960 with the same options. At 1e-2 every ONLINE run loses positive definiteness at N = 143,360, the existing FP8 tier included (minor 92,152; ONLINE-mx 34,926; with NVFP4 35,037), so the shares are left out: counts after a failure mean nothing. The same three runs complete at N = 40,960, which is where their relative errors come from. Counts at 1e-4: FP32 3,424, FP16 13,579, low tier 37,737 = MXFP8 2,482 + MXFP6 2,327 + MXFP4 32,928, or 4,809 + 32,928 with NVFP4. At 1e-6: FP32 16,114, FP16 15,484, low tier 23,142 = 2,046 + 1,900 + 19,197, or 3,943 + 19,199. At 1e-4 ONLINE-mx is 9 percent faster than plain ONLINE (172.7 against 157.8 Tflop/s) because the MX encode is cheaper than the FP8 cast with one scale per tile; the relative error goes from 2.0e-06 to 2.9e-06, within the request."
+  },
+  {
+   "layout": "Title only",
+   "title": "Format ladder: Tflop/s with the relative error",
+   "topic": "Format ladder",
+   "notes": "Tflop/s at N = 143,360 on one GPU; relative error is the residual at N = 40,960 with the same options. All ladder runs use the scale rule that never clamps. Throughput is within 1.5 percent of FP16 alone in every row that keeps positive definiteness, so the ladder buys no speed here; each rung costs accuracy. At 1e-4 the relative error goes from 1.3e-06 (FP16 only) to 3.0e-06 with MXFP8 and 4.0e-06 with MXFP4 on the ladder, still within the request. At 1e-6 with decisions before the run, MXFP4 takes all 23 low-tier tiles at N = 40,960 and the relative error is 1.1e-06, above the request; with run-time decisions it stays at 2.8e-07. At 1e-2 with decisions before the run, MXFP8 alone and with MXFP6 keep positive definiteness; with MXFP4 it is lost at minor 53,317 (N = 143,360) and 32,091 (N = 40,960). At 1e-2 with run-time decisions every ladder loses it at N = 143,360, as MXFP8 alone does (minor 92,155; with MXFP6 or MXFP4 near 35,000). At N = 40,960 the same runs keep it, with relative errors of 1.7e-04 (MXFP8) to 3.1e-04 (all three); with the OCP scale rule it is lost there too. One 1e-2 run-time ladder run that fails takes 39 Tflop/s because the failure is found late."
+  },
+  {
+   "layout": "Title only",
+   "title": "NVFP4 holds where MXFP4 breaks",
+   "topic": "NVFP4",
+   "notes": "New on 18 November: nvfp4 is a format of --mx_format and --mx_ladder, off by default. It has the 4-bit E2M1 elements of MXFP4, in blocks of 16 with an FP8 E4M3 scale per block and one power-of-two scale per tile, and runs through cuBLASLt; MXFP4 runs through CUTLASS. Both run the same GEMMs of the low tier. Tflop/s at N = 143,360 on one GPU, relative error at N = 40,960. At 1e-2 with decisions before the run NVFP4 keeps positive definiteness, at N = 143,360 and at N = 40,960, where MXFP4 loses it at both sizes (minors 53,461 and 32,108). With run-time decisions at 1e-2 it is still lost, later: minor 126,585 of 143,360 against 64,591. At 1e-6 with decisions before the run NVFP4 stays within the request (7.2e-07) where MXFP4 does not (1.1e-06). NVFP4 is 1 to 8 percent slower than FP16 alone: its GEMM is as fast as that of MXFP4 (9.8 microseconds on 8 streams) but its encode reads the tile twice, 19.5 against 11.4 microseconds for both operands. Checks: codes, scales and values equal to the same arithmetic on the host bit for bit; native against emulated GEMM within 8.2e-07; native and emulated factorizations agree in 6 of 6 pairs at N = 40,960, residuals within 0.02 percent. A build without CUTLASS passes the unit tests and runs MXFP8 with NVFP4 at 1e-4 with the same residuals to every printed digit; it refuses MXFP6 and MXFP4 with a message."
+  },
+  {
+   "layout": "Title and content",
+   "title": "Next steps and decisions",
+   "topic": "Next",
+   "bullets": [
+    "Send the non-MX fixes upstream first",
+    [
+     "Casts, TF32 bit of --tensor_gemm, aarch64 warm-up"
+    ],
+    "cuBLAS-only path works: MXFP8 and NVFP4, CUTLASS optional",
+    "TRSM is the next bottleneck",
+    "Ask for the GPU clock to be raised, then remeasure",
+    "Untested: two MPI ranks, a CPU-only build"
+   ],
+   "notes": "Converting each tile once through the existing send task is not a gain any more: with decisions before the run it is 11 percent slower at 1e-2 (185 against 208 Tflop/s on the same build) and level elsewhere, because the extra task and transfer now cost more than the cheap casts they save. Constraint we keep: nothing added may change the flow of the existing runs or tests; every new path sits behind its own option, and the comparison with upstream main is the check. NVFP4 could get a one-pass encode, which would bring it level with MXFP4 in speed. Decisions for the room: whether the non-MX fixes go as their own pull request first, whether TF32 for the FP32 tier stays a user switch, and who raises the GPU clock with the system team."
+  },
+  {
+   "layout": "Closing",
+   "title": "Questions?",
+   "contact": [
+    "Abdurauf Abdurakhmanov",
+    [
+     "ACCL, KAUST"
+    ]
+   ]
+  }
+ ]
+}

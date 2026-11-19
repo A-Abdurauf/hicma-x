@@ -1,0 +1,399 @@
+<title>MX on GB200 Results</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one left-aligned report column; each figure is a section whose heading states the finding; one filter row drives the per-run charts. */
+:root{
+  --bg:#f7f8fa; --surface:#fcfcfb; --line:#dfe3e8; --grid:#e8ebef;
+  --fg:#0b0d10; --fg2:#4d535b; --fg3:#7b828b;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --muted-mark:#c5cad1;
+  --good:#0ca30c; --good-bg:#e6f5e6; --crit:#d03b3b; --crit-bg:#fbe9e9; --na-bg:#eef0f3; --warn:#b26a00; --warn-bg:#fdf0d5;
+  --accent:#1c5cab;
+  --f-display:"Space Grotesk","Inter",system-ui,sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#131416; --surface:#1a1a19; --line:#33363b; --grid:#2a2d31;
+  --fg:#f0efec; --fg2:#c3c2b7; --fg3:#8f918d;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --muted-mark:#8a8f96;
+  --good:#0ca30c; --good-bg:#12301a; --crit:#e66767; --crit-bg:#3a1c1c; --na-bg:#25272b; --warn:#e0a030; --warn-bg:#3a2c12;
+  --accent:#86b6ef; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#131416; --surface:#1a1a19; --line:#33363b; --grid:#2a2d31;
+  --fg:#f0efec; --fg2:#c3c2b7; --fg3:#8f918d;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --muted-mark:#8a8f96;
+  --good:#0ca30c; --good-bg:#12301a; --crit:#e66767; --crit-bg:#3a1c1c; --na-bg:#25272b; --warn:#e0a030; --warn-bg:#3a2c12;
+  --accent:#86b6ef; color-scheme:dark }
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1060px;margin:0 auto;padding-block:36px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:44px}
+header h1{font-family:var(--f-display);font-weight:600;font-size:clamp(26px,4vw,36px);line-height:1.15;margin:0 0 10px;text-wrap:balance}
+header p{margin:0;max-width:68ch;color:var(--fg2)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg3);margin-bottom:10px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:18px;font-family:var(--f-mono);font-size:12.5px;color:var(--fg2)}
+.facts b{color:var(--fg);font-weight:500}
+section{display:flex;flex-direction:column;gap:14px;min-width:0}
+h2{font-family:var(--f-display);font-weight:600;font-size:21px;line-height:1.25;margin:0;text-wrap:balance;max-width:40ch}
+.lede{margin:0;max-width:70ch;color:var(--fg2)}
+.cap{margin:0;font-size:12.5px;color:var(--fg3);max-width:80ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
+.scroll{overflow-x:auto}
+.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;border-bottom:1px solid var(--line)}
+.filters span{font-family:var(--f-mono);font-size:12px;color:var(--fg3);text-transform:uppercase;letter-spacing:.06em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{font:500 13px var(--f-body);padding:6px 12px;border:0;background:var(--surface);color:var(--fg2);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{font-weight:500;color:var(--fg3);font-size:12px}
+td.num,th.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+td.name{font-weight:500}
+.sub{color:var(--fg3);font-weight:400}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:12px;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.pill.ok{background:var(--good-bg);color:var(--fg)} .pill.bad{background:var(--crit-bg);color:var(--fg)} .pill.na{background:var(--na-bg);color:var(--fg3)} .pill.warn{background:var(--warn-bg);color:var(--fg)}
+.pill i{font-style:normal;font-weight:600} .pill.ok i{color:var(--good)} .pill.bad i{color:var(--crit)} .pill.warn i{color:var(--warn)}
+h3.sub{font:500 12px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--fg3);margin:0 0 10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--fg2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:11px;height:11px;border-radius:2px;display:inline-block}
+.facets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:26px 30px}
+.facet{min-width:0}
+.facet h3{font:500 12px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--fg3);margin:0 0 8px}
+svg{display:block;max-width:100%;height:auto} svg text{font-family:var(--f-body);fill:var(--fg2)} svg .mono{font-family:var(--f-mono)} svg .strong{fill:var(--fg)} svg .dim{fill:var(--fg3)}
+#tip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.4;padding:6px 9px;border-radius:5px;max-width:260px;z-index:20}
+details summary{cursor:pointer;color:var(--accent);font-weight:500}
+ul.plain{margin:0;padding-left:18px;color:var(--fg2);max-width:72ch}
+</style>
+<div class="wrap">
+<header>
+  <div class="eyebrow">HiCMA-X · mixed-precision Cholesky · native OCP MX GEMMs</div>
+  <h1 id="h1"></h1>
+  <p id="intro"></p>
+  <div class="facts" id="facts"></div>
+</header>
+
+<section id="s-upd">
+  <h2 id="upd-h"></h2>
+  <p class="lede" id="upd-l"></p>
+  <div id="upd-t"></div>
+</section>
+
+<section id="s-spd">
+  <h2 id="spd-h"></h2>
+  <p class="lede" id="spd-l"></p>
+  <div class="panel scroll"><table id="spd-t"></table></div>
+  <p class="cap">Each cell is one factorization. "lost at k" is the POTRF <code>info</code>: the order of the leading minor that is no longer positive definite. No residual exists at this size: <code>--check</code> costs O(N³) on the CPU.</p>
+</section>
+
+<section id="s-rule">
+  <h2 id="rule-h"></h2>
+  <p class="lede" id="rule-l"></p>
+  <div class="panel scroll"><table id="rule-t"></table></div>
+  <p class="cap">OCP rule: scale 2^(floor(log2(amax)) − emax), under which block entries above fmax times the scale are clamped (up to 12.5 % for E4M3, 25 % for E2M1). No-saturation rule: the smallest power of two that clamps nothing (<code>--mx_scale_rule 1</code>), which is also what cuBLASLt's own quantizer does. These reruns shared the node's CPUs with another job.</p>
+</section>
+
+<section id="s-pol">
+  <h2 id="pol-h"></h2>
+  <p class="lede" id="pol-l"></p>
+  <div class="panel scroll"><h3 class="sub">N = 143,360 · positive definiteness, and Tflop/s where it is kept</h3><table id="pol-t143"></table></div>
+  <div class="panel scroll"><h3 class="sub">N = 40,960 · residual of the factorization</h3><table id="pol-t40"></table></div>
+  <p class="cap" id="pol-c"></p>
+</section>
+
+<section id="s-sp">
+  <h2 id="sp-h"></h2>
+  <p class="lede" id="sp-l"></p>
+  <div class="panel scroll"><h3 class="sub">N = 143,360 · Tflop/s, and the ratio to the baseline of the same column</h3><table id="sp-t143"></table></div>
+  <div class="panel scroll"><h3 class="sub">N = 40,960 · residual of the factorization</h3><table id="sp-t40"></table></div>
+  <p class="cap" id="sp-c"></p>
+</section>
+
+<section id="s-why">
+  <h2 id="why-h"></h2>
+  <p class="lede" id="why-l"></p>
+  <div class="panel scroll"><table id="why-t"></table></div>
+  <p class="cap" id="why-c"></p>
+</section>
+
+<div class="filters" id="filters"></div>
+
+<section id="s-res">
+  <h2 id="res-h"></h2>
+  <p class="lede" id="res-l"></p>
+  <div class="legend" id="res-leg"></div>
+  <div class="panel"><div class="facets" id="res-f"></div></div>
+  <p class="cap">Residual as <code>--check</code> reports it for the factorization, on a logarithmic axis; one factorization per mark, N = 40,960, NB = 2,048. The test flags a run "suspicious" when the residual is right of the dashed line. Emulated runs are not drawn: they fall on their native counterparts (table further down).</p>
+</section>
+
+<section id="s-gemm">
+  <h2 id="gemm-h"></h2>
+  <p class="lede" id="gemm-l"></p>
+  <div class="legend" id="gemm-leg"></div>
+  <div class="panel"><div class="facets" id="gemm-f"></div></div>
+  <p class="cap">Counts are the GEMMs that ran in each tier, out of 54,740 per factorization. After a loss of positive definiteness the remaining decisions run on invalid norms, so those rows are drawn gray.</p>
+</section>
+
+<section id="s-tput">
+  <h2 id="tput-h"></h2>
+  <p class="lede" id="tput-l"></p>
+  <div class="panel"><div class="facets" id="tput-f"></div></div>
+  <p class="cap">Tflop/s is what HiCMA-X reports for the factorization alone (N³/3 over its time). GPU utilization is the mean of nvidia-smi samples (250 ms) while the GPU is active. Bars are the latest run of each case, with every cast kernel fixed, the FP16 one included; the tick on a bar is the first measurement of the same case, with the first cast kernels. Single runs on a shared node; repeats of an unchanged case land within 0.4 %.</p>
+</section>
+
+<section id="s-id">
+  <h2 id="id-h"></h2>
+  <p class="lede" id="id-l"></p>
+  <div class="panel scroll"><table id="id-t"></table></div>
+  <p class="cap" id="id-c"></p>
+</section>
+
+<section id="s-kern">
+  <h2 id="kern-h"></h2>
+  <p class="lede" id="kern-l"></p>
+  <div class="legend" id="kern-leg"></div>
+  <div class="panel"><div id="kern-f"></div></div>
+  <p class="cap">One 4096 × 4096 × 4096 GEMM on one GB200, mean of 10 after a warm-up, from <code>tests/testing_mx_native --time</code>. Operands are FP32 on the device; the cast writes the MX codes and block scales of both (for MXFP16, their values in FP32). The first cast kernel stored one byte per element and rounded with branches; the current one stores 64-bit words, rounds without branches and produces the same bits.</p>
+</section>
+
+<section id="s-all">
+  <h2>Every run</h2>
+  <p class="cap">Suffixes of the low tier: <code>emul</code> emulated, <code>_nosat</code> no-saturation scale rule, <code>_cutlass</code> MXFP8 through CUTLASS instead of cuBLASLt, <code>_enc2</code>, <code>_enc3</code>, <code>_fp8w</code>, <code>_k</code>, <code>_s</code>, <code>_h16</code> reruns after each change of the cast kernels (<code>_h16</code>, with the FP16 cast fixed, is the latest and the one in the throughput figure), <code>t_…</code> the policies that replace FP32, FP16 or FP8 (<code>t_sp…</code> the FP32 tier, <code>t_m16…</code> and <code>t_hp8…</code> the FP16 tier), <code>d_…</code>, <code>kt_…</code> and <code>kt2_…</code> diagnostic and timed runs, <code>_v</code> reruns on a build from a fresh clone, <code>_main</code> upstream main for reference, <code>_c4</code> the casts with 16-byte loads and the MXFP8 encode without transposition, <code>lad_…</code> several MX formats in the low tier. Problem <code>3d143k4k</code> is N = 143,360 with NB = 4,096.</p>
+  <details><summary>Show the table behind the figures</summary><div class="panel scroll" style="margin-top:12px"><table id="all-t"></table></div></details>
+</section>
+</div>
+<div id="tip" hidden></div>
+<script>
+const DATA = /*DATA*/[];
+const KERN = /*KERN*/[];
+const TEXT = /*TEXT*/{};
+const $ = s => document.querySelector(s);
+const fmt = n => n == null ? "–" : n.toLocaleString("en-US");
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const VAR = {
+  nofp8:{name:"No low tier", sub:"FP64/FP32/FP16 only"},
+  fp8:{name:"FP8, one scale per tile", sub:"E4M3, existing path"},
+  fp8_unscaled:{name:"FP8, unscaled", sub:"E4M3, no scale"},
+  mxfp8:{name:"MXFP8", sub:"E4M3 + E8M0 per 32"},
+  mxfp6_e2m3:{name:"MXFP6 E2M3", sub:"6-bit"},
+  mxfp6_e3m2:{name:"MXFP6 E3M2", sub:"6-bit"},
+  mxfp4:{name:"MXFP4", sub:"E2M1, 4-bit"},
+  mxfp8emul:{name:"MXFP8, emulated", sub:"FP32 GEMM on rounded values"},
+  mxfp4emul:{name:"MXFP4, emulated", sub:"FP32 GEMM on rounded values"},
+};
+const ORDER = Object.keys(VAR);
+const accs = TEXT.accs;
+const accLabel = a => "accuracy " + a.toExponential(0).replace("e-","e−");
+const big = DATA.filter(d=>d.problem===TEXT.big);
+const get = (v,a,m) => big.find(d=>d.variant===v&&d.acc===a&&d.mode===m);
+let state = {mode:"offline"};
+
+// text
+$("#h1").textContent = TEXT.h1; $("#intro").textContent = TEXT.intro;
+$("#facts").innerHTML = TEXT.facts.map(f=>`<span><b>${f[0]}</b> ${f[1]}</span>`).join("");
+for (const k of ["spd","rule","pol","sp","why","res","gemm","tput","id","kern"]) { $(`#${k}-h`).textContent = TEXT[k+"_h"]; $(`#${k}-l`).textContent = TEXT[k+"_l"]; }
+$("#id-c").textContent = TEXT.id_c; $("#pol-c").textContent = TEXT.pol_c; $("#sp-c").textContent = TEXT.sp_c; $("#why-c").textContent = TEXT.why_c;
+
+// tooltip
+const tip = $("#tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest("[data-tip]");
+  if (!t) { tip.hidden = true; return; }
+  tip.innerHTML = t.dataset.tip; tip.hidden = false;
+  const w = tip.offsetWidth, x = Math.min(e.clientX + 14, innerWidth - w - 8);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 16) + "px";
+});
+
+// Figure 1: SPD grid
+function spdCell(d){
+  if (!d) return `<td><span class="pill na">not run</span></td>`;
+  if (d.crashed && d.potrf_s == null) return `<td><span class="pill na">crashed</span></td>`;
+  return d.info ? `<td><span class="pill bad"><i>✕</i>lost at ${fmt(d.info)}</span></td>` : `<td><span class="pill ok"><i>✓</i>kept</span></td>`;
+}
+(function(){
+  const modes = ["offline","online"];
+  let h = `<thead><tr><th rowspan="2">Low tier of the GEMMs</th>` + accs.map(a=>`<th colspan="2">${accLabel(a)}</th>`).join("") + `</tr><tr>` +
+    accs.map(()=>modes.map(m=>`<th>${m.toUpperCase()}</th>`).join("")).join("") + `</tr></thead><tbody>`;
+  for (const v of ORDER) {
+    if (!big.some(d=>d.variant===v)) continue;
+    h += `<tr><td class="name">${VAR[v].name} <span class="sub">${VAR[v].sub}</span></td>` + accs.map(a=>modes.map(m=>spdCell(get(v,a,m))).join("")).join("") + `</tr>`;
+  }
+  $("#spd-t").innerHTML = h + "</tbody>";
+})();
+
+// Scale rule: OCP against no saturation, per format
+(function(){
+  const fm = ["mxfp8","mxfp6_e2m3","mxfp6_e3m2","mxfp4"], modes=["offline","online"];
+  const as = accs.filter(a=>fm.some(f=>get(f+"_nosat",a,"offline")));
+  let h = `<thead><tr><th rowspan="2">Format</th>` + as.map(a=>modes.map(m=>`<th colspan="2">${accLabel(a)}, ${m.toUpperCase()}</th>`).join("")).join("") + `</tr><tr>` +
+    as.map(()=>modes.map(()=>`<th>OCP rule</th><th>no saturation</th>`).join("")).join("") + `</tr></thead><tbody>`;
+  for (const f of fm) h += `<tr><td class="name">${VAR[f].name}</td>` + as.map(a=>modes.map(m=>spdCell(get(f,a,m))+spdCell(get(f+"_nosat",a,m))).join("")).join("") + `</tr>`;
+  h += `<tr><td class="name">FP8, one scale per tile <span class="sub">for reference</span></td>` + as.map(a=>modes.map(m=>spdCell(get("fp8",a,m))+`<td></td>`).join("")).join("") + `</tr>`;
+  $("#rule-t").innerHTML = h + "</tbody>";
+})();
+
+// Policies: what stands in for FP32, FP16 and FP8
+(function(){
+  const modes = ["offline","online"];
+  const e1 = r => r.toExponential(1).replace("e-","e−");
+  const na = `<td><span class="pill na">not run</span></td>`;
+  const cell143 = d => !d ? na : d.info ? `<td><span class="pill bad"><i>✕</i>lost at ${fmt(d.info)}</span></td>`
+    : `<td><span class="pill ok"><i>✓</i>${d.tflops.toFixed(1)}</span></td>`;
+  const cellX = (d, b) => !d ? na : d.info ? `<td><span class="pill bad"><i>✕</i>lost at ${fmt(d.info)}</span></td>`
+    : `<td><span class="pill ok"><i>✓</i>${d.tflops.toFixed(1)}</span>` + (b && b !== d && !b.info ? ` <span class="sub">× ${(d.tflops/b.tflops).toFixed(2)}</span>` : ``) + `</td>`;
+  const cell40 = d => !d ? na : d.info ? `<td><span class="pill bad"><i>✕</i>lost</span></td>`
+    : d.residual == null ? `<td><span class="pill na">no residual</span></td>`
+    : d.residual > d.acc ? `<td><span class="pill warn"><i>!</i>${e1(d.residual)}</span></td>` : `<td><span class="pill ok"><i>✓</i>${e1(d.residual)}</span></td>`;
+  function table(id, prob, rows, col, as, cell, first){
+    let h = `<thead><tr><th rowspan="2">${first}</th>` + as.map(a=>`<th colspan="2">${accLabel(a)}</th>`).join("") + `</tr><tr>` +
+      as.map(()=>modes.map(m=>`<th>${m.toUpperCase()}</th>`).join("")).join("") + `</tr></thead><tbody>`;
+    const g = (v,a,m) => DATA.find(d=>d.problem===prob&&d.acc===a&&d.mode===m&&d.variant===v);
+    for (const p of rows) if (p[col])
+      h += `<tr><td class="name">${p[0]} <span class="sub">${p[1]}</span></td>` + as.map(a=>modes.map(m=>cell(g(p[col],a,m), g(p[4]||"",a,m))).join("")).join("") + `</tr>`;
+    $(id).innerHTML = h + "</tbody>";
+  }
+  table("#pol-t143", "3d143k", TEXT.policies, 2, accs, cell143, "GEMM tiers below FP32");
+  table("#pol-t40", "3d40k", TEXT.policies, 3, accs, cell40, "GEMM tiers below FP32");
+  table("#sp-t143", "3d143k", TEXT.sp_rows, 2, TEXT.sp_accs, cellX, "GEMM tiers below FP64");
+  table("#sp-t40", "3d40k", TEXT.sp_rows, 3, TEXT.sp_accs, cell40, "GEMM tiers below FP64");
+  // Update: static tables built by make_page.py
+  $("#upd-h").textContent = TEXT.upd.h; $("#upd-l").textContent = TEXT.upd.l;
+  $("#upd-t").innerHTML = TEXT.upd.tables.map(t=>`<div class="panel scroll"><h3 class="sub">${t.sub}</h3><table><thead><tr>` + t.head.map(x=>`<th>${x}</th>`).join("") +
+    `</tr></thead><tbody>` + t.rows.map(r=>`<tr><td class="name">${r[0]}</td>` + r.slice(1).map(x=>`<td>${x}</td>`).join("") + `</tr>`).join("") + `</tbody></table></div><p class="cap">${t.cap}</p>`).join("");
+  // Why the FP16 tier is slower than MXFP16: one change at a time
+  const w = TEXT.why_rows;
+  $("#why-t").innerHTML = `<thead><tr>` + TEXT.why_head.map(x=>`<th>${x}</th>`).join("") + `</tr></thead><tbody>` +
+    w.map(r=>`<tr><td class="name">${r[0]} <span class="sub">${r[1]}</span></td>` + r.slice(2).map(x=>`<td>${x}</td>`).join("") + `</tr>`).join("") + `</tbody>`;
+})();
+
+// filters
+function renderFilters(){
+  $("#filters").innerHTML = `<span>Decisions</span><div class="seg">` + ["offline","online"].map(m=>
+    `<button id="f-${m}" aria-pressed="${state.mode===m}" data-mode="${m}">${m==="offline"?"OFFLINE (before the factorization)":"ONLINE (per GEMM at run time)"}</button>`).join("") + `</div>`;
+  $("#filters").querySelectorAll("button").forEach(b=>b.onclick=()=>{state.mode=b.dataset.mode;renderFilters();renderCharts();});
+}
+
+// Figures 2, 3: one row per variant, one facet per accuracy
+const TIERS = [["dp","FP64","--s1"],["sp","FP32","--s2"],["hp","FP16","--s3"],["low","Low tier (FP8 or MX)","--s4"]];
+$("#gemm-leg").innerHTML = TIERS.map(t=>`<span><i class="sw" style="background:var(${t[2]})"></i>${t[1]}</span>`).join("") + `<span><i class="sw" style="background:var(--muted-mark)"></i>positive definiteness lost</span>`;
+const NATIVE = ORDER.filter(v=>!v.endsWith("emul"));
+function rowsFor(a){ return NATIVE.map(v=>[v,get(v,a,state.mode)]).filter(r=>r[1]&&r[1].dp!=null); }
+function stacked(a,W){
+  const rows = rowsFor(a), L=148, R=10, bh=18, gap=12, top=4, H=top+rows.length*(bh+gap)+22, pw=W-L-R;
+  const tot = Math.max(...rows.map(r=>r[1].dp+r[1].sp+r[1].hp+r[1].low),1);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="GEMMs per tier, ${accLabel(a)}">`;
+  for (const t of [0,.25,.5,.75,1]) { const x=L+pw*t; s+=`<line x1="${x}" y1="${top}" x2="${x}" y2="${H-20}" stroke="var(--grid)"/><text x="${x}" y="${H-6}" font-size="10.5" text-anchor="${t===1?"end":t===0?"start":"middle"}" class="mono dim">${t===0?"0":Math.round(tot*t/1000)+"K"}</text>`; }
+  rows.forEach(([v,d],i)=>{
+    const y=top+i*(bh+gap); let x=L;
+    s+=`<text x="${L-10}" y="${y+bh/2+4}" font-size="12" text-anchor="end" class="strong">${VAR[v].name}</text>`;
+    for (const [k,lab,col] of TIERS) {
+      const w=d[k]/tot*pw; if (w<=0) continue;
+      const fill = d.info ? "var(--muted-mark)" : `var(${col})`;
+      s+=`<rect x="${x+1}" y="${y}" width="${Math.max(w-2,1)}" height="${bh}" rx="2" fill="${fill}" data-tip="<b>${VAR[v].name}</b><br>${lab}: ${fmt(d[k])} GEMMs (${(100*d[k]/tot).toFixed(0)}%)${d.info?`<br>positive definiteness lost at ${fmt(d.info)}`:""}"/>`;
+      if (w>46) s+=`<text x="${x+w/2}" y="${y+bh/2+4}" font-size="10.5" text-anchor="middle" class="mono" style="fill:${d.info||k==="low"||k==="hp"?"#0b0d10":"#fcfcfb"};pointer-events:none">${fmt(d[k])}</text>`;
+      x+=w;
+    }
+  });
+  return s+"</svg>";
+}
+function tputBars(a,W){
+  // Name above its bar: the bar keeps the full width at phone size
+  const cur = v => ["_h16","_fp8w","_enc3","_enc2",""].map(s=>get(v+s,a,state.mode)).find(d=>d);
+  const rows = NATIVE.map(v=>[v,cur(v),get(v,a,state.mode)]).filter(r=>r[1]&&r[1].tflops!=null);
+  const R=132, bh=12, lab=17, gap=13, rowH=lab+bh+gap, H=rows.length*rowH, pw=W-R;
+  const mx = Math.max(...big.filter(d=>!d.variant.includes("emul")).map(d=>d.tflops||0),1);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Throughput, ${accLabel(a)}">`;
+  rows.forEach(([v,d,old],i)=>{
+    const y=i*rowH+lab, w=Math.max(d.tflops/mx*pw,6);
+    s+=`<text x="0" y="${y-5}" font-size="12" class="strong">${VAR[v].name}</text>`;
+    s+=`<path d="M0,${y} h${w-4} a4,4 0 0 1 4,4 v${bh-8} a4,4 0 0 1 -4,4 h${-(w-4)} z" fill="${d.info?"var(--muted-mark)":"var(--s1)"}" data-tip="<b>${VAR[v].name}</b><br>${d.tflops.toFixed(1)} Tflop/s, factorization ${d.potrf_s.toFixed(1)} s<br>GPU ${d.util_mean??"–"}% mean, ${d.util_max??"–"}% peak${d.power_peak?", "+Math.round(d.power_peak)+" W peak":""}${d.info?"<br>positive definiteness lost":""}"/>`;
+    s+=`<text x="${w+7}" y="${y+bh-1.5}" font-size="11.5" class="mono ${d.info?"dim":"strong"}">${d.tflops.toFixed(0)}<tspan class="dim">${d.info?" · failed":d.util_mean!=null?" · "+Math.round(d.util_mean)+"% GPU":""}</tspan></text>`;
+    if (old && old!==d && old.tflops!=null) { const xo=old.tflops/mx*pw;
+      s+=`<rect x="${xo-5}" y="${y-4}" width="10" height="${bh+8}" fill="transparent" data-tip="<b>${VAR[v].name}</b><br>with the first cast kernels: ${old.tflops.toFixed(1)} Tflop/s<br>now: ${d.tflops.toFixed(1)} Tflop/s"/><line x1="${xo}" y1="${y-3}" x2="${xo}" y2="${y+bh+3}" stroke="var(--fg)" stroke-width="2" style="pointer-events:none"/>`; }
+  });
+  return s+"</svg>";
+}
+function resDots(problem,a,W){
+  const g = v => DATA.find(d=>d.problem===problem&&d.acc===a&&d.mode===state.mode&&d.variant===v);
+  const all = DATA.filter(d=>d.problem===problem&&d.acc===a&&!d.info&&d.residual&&!d.variant.includes("emul")).map(d=>d.residual);
+  const lo = Math.floor(Math.log10(Math.min(...all,a))+1e-9), hi = Math.ceil(Math.log10(Math.max(...all,a))-1e-9);
+  const rows = NATIVE.map(v=>[v,g(v),g(v+"_nosat")]).filter(r=>r[1]);
+  const R=136, lab=17, th=14, gap=11, rowH=lab+th+gap, H=rows.length*rowH+20, x0=7, pw=W-R-x0-7;
+  const X = r => x0 + (Math.log10(r)-lo)/(hi-lo)*pw, e1 = r => r.toExponential(1).replace("e-","e−");
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Residual per low tier, ${problem}, ${accLabel(a)}">`;
+  for (let e=lo;e<=hi;e++) { const x=x0+(e-lo)/(hi-lo)*pw; s+=`<line x1="${x}" y1="0" x2="${x}" y2="${H-20}" stroke="var(--grid)"/><text x="${x}" y="${H-5}" font-size="10.5" text-anchor="${e===lo?"start":e===hi?"end":"middle"}" class="mono dim">1e−${-e}</text>`; }
+  s+=`<line x1="${X(a)}" y1="0" x2="${X(a)}" y2="${H-20}" stroke="var(--fg3)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  rows.forEach(([v,d,ns],i)=>{
+    const y=i*rowH+lab, cy=y+th/2;
+    s+=`<text x="0" y="${y-5}" font-size="12" class="strong">${VAR[v].name}</text><line x1="${x0}" y1="${cy}" x2="${x0+pw}" y2="${cy}" stroke="var(--grid)"/>`;
+    [[d,"--s1",v.startsWith("mx")?"OCP scale rule":"as run"],[ns,"--s2","no-saturation rule"]].forEach(([r,c,lb],j)=>{
+      if (!r) return;
+      const tx=W-R+12+j*64;
+      s+=`<rect x="${tx}" y="${cy-4}" width="8" height="8" rx="2" fill="var(${c})"/><text x="${tx+12}" y="${cy+4}" font-size="11" class="mono ${r.info?"dim":"strong"}">${r.info?"lost":e1(r.residual)}</text>`;
+      if (r.info) return;
+      s+=`<circle cx="${X(r.residual)}" cy="${cy}" r="5.5" fill="var(${c})" stroke="var(--surface)" stroke-width="1.5" data-tip="<b>${VAR[v].name}</b>, ${lb}<br>residual ${r.residual.toExponential(3)}${r.residual>a?" (above the requested accuracy)":""}<br>GEMMs FP64/FP32/FP16/low: ${[r.dp,r.sp,r.hp,r.low].map(fmt).join(" / ")}"/>`;
+    });
+  });
+  return s+"</svg>";
+}
+function renderRes(){
+  $("#res-leg").innerHTML = `<span><i class="sw" style="background:var(--s1);border-radius:50%"></i>Residual (MX formats: OCP scale rule)</span><span><i class="sw" style="background:var(--s2);border-radius:50%"></i>MX formats, no-saturation rule (3D only)</span><span><i style="display:inline-block;width:0;height:12px;border-left:2px dashed var(--fg3)"></i>requested accuracy</span><span>"lost": positive definiteness lost, no residual</span>`;
+  $("#res-f").innerHTML = TEXT.res_sets.map((r,i)=>`<div class="facet"><h3>${r[2]}</h3><div data-i="${i}"></div></div>`).join("");
+  $("#res-f").querySelectorAll("[data-i]").forEach(el=>{ const r=TEXT.res_sets[+el.dataset.i]; el.innerHTML = resDots(r[0], r[1], Math.max(300, Math.floor(el.clientWidth))); });
+}
+function renderCharts(){
+  renderRes();
+  for (const [id,fn,suffix] of [["#gemm-f",stacked,""],["#tput-f",tputBars," · Tflop/s"]]) {
+    $(id).innerHTML = accs.map((a,i)=>`<div class="facet"><h3>${accLabel(a)}${suffix}</h3><div data-i="${i}"></div></div>`).join("");
+    $(id).querySelectorAll("[data-i]").forEach(el=>{ el.innerHTML = fn(accs[+el.dataset.i], Math.max(300, Math.floor(el.clientWidth))); });
+  }
+}
+
+// Figure 4: native vs emulated pairs
+(function(){
+  const pairs=[];
+  for (const e of DATA.filter(d=>d.variant.includes("emul"))) {
+    const n = DATA.find(d=>d.problem===e.problem&&d.acc===e.acc&&d.mode===e.mode&&d.variant===e.variant.replace("emul",""));
+    if (n) pairs.push([n,e]);
+  }
+  const P = {"3d143k":"3D, N = 143,360","3d40k":"3D, N = 40,960","2d40k":"2D, N = 40,960","3d16k":"3D, N = 16,384"};
+  const cnt = d => d.dp==null ? "–" : [d.dp,d.sp,d.hp,d.low].map(fmt).join(" / ");
+  const same = (a,b) => a===b ? `<span class="pill ok"><i>✓</i>same</span>` : `<span class="pill bad"><i>✕</i>differs</span>`;
+  let h=`<thead><tr><th>Problem</th><th>Accuracy</th><th>Decisions</th><th>Format</th><th>GEMMs FP64 / FP32 / FP16 / low</th><th>Counts</th><th class="num">info native</th><th class="num">info emulated</th><th>info</th><th class="num">residual native</th><th class="num">residual emulated</th><th class="num">difference</th></tr></thead><tbody>`;
+  pairs.sort((x,y)=>(x[0].problem+x[0].acc+x[0].mode+x[0].variant).localeCompare(y[0].problem+y[0].acc+y[0].mode+y[0].variant));
+  for (const [n,e] of pairs) {
+    const rd = n.residual&&e.residual ? (100*Math.abs(n.residual-e.residual)/e.residual).toFixed(2)+" %" : "–";
+    h+=`<tr><td>${P[n.problem]||n.problem}</td><td class="num">${n.acc.toExponential(0)}</td><td>${n.mode.toUpperCase()}</td><td class="name">${(VAR[n.variant.replace("_nosat","")]||{name:n.variant}).name}${n.variant.includes("_nosat")?", no-saturation rule":""}</td><td class="num">${cnt(n)}</td><td>${same(cnt(n),cnt(e))}</td><td class="num">${fmt(n.info)}</td><td class="num">${fmt(e.info)}</td><td>${same(n.info,e.info)}</td><td class="num">${n.residual?n.residual.toExponential(3):"–"}</td><td class="num">${e.residual?e.residual.toExponential(3):"–"}</td><td class="num">${rd}</td></tr>`;
+  }
+  $("#id-t").innerHTML = h+"</tbody>";
+})();
+
+// Figure 5: kernel timings
+function renderKern(){
+  $("#kern-leg").innerHTML = `<span><i class="sw" style="background:var(--s1)"></i>GEMM alone</span><span><i class="sw" style="background:var(--s2)"></i>Encode both operands, then GEMM</span><span><i class="sw" style="background:var(--muted-mark)"></i>The same with the first cast kernel</span>`;
+  const W=Math.max(300,Math.min(760,Math.floor($("#kern-f").clientWidth))), R=78, bh=11, pair=4, lab=17, gap=14, rowOf=k=>lab+(1+(k.total!=null)+(k.total_old!=null))*(bh+pair)-pair+gap, H=KERN.reduce((s,k)=>s+rowOf(k),0), pw=W-R;
+  const mx = Math.max(...KERN.map(k=>Math.max(k.gemm||0,k.total||0,k.total_old||0)));
+  let yAcc=0;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Time of one 4096 cubed GEMM per format">`;
+  KERN.forEach((k,i)=>{
+    const y=yAcc+lab; yAcc+=rowOf(k); let j=0;
+    s+=`<text x="0" y="${y-5}" font-size="12" class="strong">${k.name}</text>`;
+    [["gemm","--s1","GEMM alone"],["total","--s2","encode + GEMM"],["total_old","--muted-mark","first encode kernel + GEMM"]].forEach(([f,c,lb])=>{
+      if (k[f]==null) return;
+      const yy=y+(j++)*(bh+pair), w=Math.max(k[f]/mx*pw,6);
+      s+=`<path d="M0,${yy} h${w-3} a3,3 0 0 1 3,3 v${bh-6} a3,3 0 0 1 -3,3 h${-(w-3)} z" fill="var(${c})" data-tip="<b>${k.name}</b><br>${lb}: ${k[f].toFixed(3)} ms"/>`;
+      s+=`<text x="${w+7}" y="${yy+bh-1.5}" font-size="11" class="mono strong">${k[f].toFixed(3)} ms</text>`;
+    });
+  });
+  $("#kern-f").innerHTML = s+"</svg>";
+}
+
+// table view
+(function(){
+  let h=`<thead><tr><th>Problem</th><th class="num">Accuracy</th><th>Decisions</th><th>Low tier</th><th>Kernel</th><th class="num">FP64</th><th class="num">FP32</th><th class="num">FP16</th><th class="num">low</th><th class="num">info</th><th class="num">residual</th><th class="num">potrf s</th><th class="num">Tflop/s</th><th class="num">GPU %</th><th class="num">W peak</th></tr></thead><tbody>`;
+  for (const d of DATA) h+=`<tr><td>${d.problem}</td><td class="num">${d.acc.toExponential(0)}</td><td>${d.mode}</td><td>${d.variant}</td><td>${d.kernel?d.kernel.replace(" kernel= "," · "):"–"}</td><td class="num">${fmt(d.dp)}</td><td class="num">${fmt(d.sp)}</td><td class="num">${fmt(d.hp)}</td><td class="num">${fmt(d.low)}</td><td class="num">${fmt(d.info)}</td><td class="num">${d.residual?d.residual.toExponential(2):"–"}</td><td class="num">${d.potrf_s!=null?d.potrf_s.toFixed(2):"–"}</td><td class="num">${d.tflops!=null?d.tflops.toFixed(1):"–"}</td><td class="num">${d.util_mean??"–"}</td><td class="num">${d.power_peak?Math.round(d.power_peak):"–"}</td></tr>`;
+  $("#all-t").innerHTML = h+"</tbody>";
+})();
+renderFilters(); renderCharts(); renderKern();
+let rz; addEventListener("resize",()=>{clearTimeout(rz); rz=setTimeout(()=>{renderCharts();renderKern();},150);});
+</script>

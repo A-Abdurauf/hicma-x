@@ -1,0 +1,16 @@
+<section id="offline" data-transition="fade">
+<p class="eyebrow">OFFLINE AND OFFLINE-mx · GEMMS PER FORMAT</p>
+<h2>OFFLINE-mx: most low-tier GEMMs take MXFP4, and 1e-2 does not survive it</h2>
+<table>
+<tr class="head"><th style="width:19%">Run</th><th>FP32</th><th>FP16</th><th>FP8</th><th>MXFP8</th><th>MXFP6</th><th>MXFP4</th><th>Tflop/s</th><th>Relative error</th></tr>
+<tr><td>1e-2 OFFLINE</td><td>0</td><td>39.1</td><td>60.9</td><td>–</td><td>–</td><td>–</td><td>213.2</td><td>1.4e-04</td></tr>
+<tr><td>1e-2 OFFLINE-mx</td><td>0</td><td>39.1</td><td>–</td><td>3.4</td><td>2.7</td><td>54.9</td><td class="bad">lost</td><td class="bad">lost</td></tr>
+<tr><td>1e-4 OFFLINE</td><td>37.3</td><td>33.2</td><td>29.5</td><td>–</td><td>–</td><td>–</td><td>75.1</td><td>3.0e-06</td></tr>
+<tr><td>1e-4 OFFLINE-mx</td><td>37.3</td><td>33.2</td><td>–</td><td>2.8</td><td>0.7</td><td>25.9</td><td>76.8</td><td>4.0e-06</td></tr>
+<tr><td>1e-6 OFFLINE</td><td>70.0</td><td>14.5</td><td>15.6</td><td>–</td><td>–</td><td>–</td><td>47.7</td><td>3.1e-07</td></tr>
+<tr><td>1e-6 OFFLINE-mx</td><td>70.0</td><td>14.5</td><td>–</td><td>1.0</td><td>0.3</td><td>14.2</td><td>48.2</td><td class="mid">1.1e-06</td></tr>
+</table>
+<p class="unit">Formats: % of the 54,740 GEMMs at N = 143,360 on one GPU. Relative error: residual at N = 40,960. lost: not positive definite, at both sizes.</p>
+<p class="note">Plain OFFLINE is the existing code: FP32, FP16 and FP8 with one scale per tile, decided per tile before the run. In -mx the FP8 tier becomes MXFP8, MXFP6 E3M2 and MXFP4, each GEMM taking the coarsest format its norm allows. With NVFP4 in place of MXFP6 and MXFP4, 1e-2 holds (219.7 Tflop/s, 2.0e-04) and 1e-6 is within the request (7.2e-07).</p>
+<aside>The decision between FP32, FP16 and the low tier is the same in a plain run and in its -mx run, so the first two columns are equal. Counts at 1e-2: FP16 21,392, low tier 33,348 = MXFP8 1,838 + MXFP6 1,467 + MXFP4 30,043. OFFLINE-mx at 1e-2 fails at minor 53,317 (N = 143,360) and 32,091 (N = 40,960). Throughput is level with plain OFFLINE at 1e-4 and 1e-6.</aside>
+</section>

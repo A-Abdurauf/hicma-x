@@ -1,0 +1,14 @@
+<section id="correct" data-transition="fade">
+<p class="eyebrow">CORRECTNESS</p>
+<h2>The native MX GEMMs reproduce the emulation, and the runs reproduce on a clean build</h2>
+<table>
+<tr class="head"><th style="width:52%">Check</th><th>Result</th></tr>
+<tr><td>Native against emulated, 52 pairs of factorizations</td><td class="good">Same success or failure in 52; same failing index in 51</td></tr>
+<tr><td>Residual, native against emulated, 36 pairs at N = 40,960</td><td class="good">Within 0.12%</td></tr>
+<tr><td>Unit tests on a fresh clone: formats, casts, GEMMs</td><td class="good">4 programs, 0 failures</td></tr>
+<tr><td>Rerun of 122 cases on a fresh clone: 76 at N = 143,360, 46 at N = 40,960</td><td class="good">POTRF info and GEMM counts identical in 122; residual identical in 45 of 45</td></tr>
+<tr><td>New cast and encode kernels against the old ones</td><td class="good">Same bits in 60 cast checks and every encode check; same residual in 22 of 22 runs</td></tr>
+</table>
+<p class="note">The fresh clone was built from the pushed branch by the install script. Residuals are compared to every printed digit; rerun throughput at N = 143,360 is within −0.9% to +1.6%.</p>
+<aside>The cast checks compare against host conversions bit for bit, with aligned and misaligned tiles, edge sizes, infinities, NaN, subnormals and overflow, and guard bytes around the tile. The new MXFP8 encode is compared with the previous encoder code for code and scale for scale.</aside>
+</section>

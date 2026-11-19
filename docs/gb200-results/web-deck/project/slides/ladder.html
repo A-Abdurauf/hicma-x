@@ -1,0 +1,16 @@
+<section id="ladder" data-transition="fade">
+<p class="eyebrow">FORMAT LADDER · --mx_ladder, OFF BY DEFAULT</p>
+<h2>Several MX formats in the low tier: accuracy holds at 1e-4, but there is no speed to gain</h2>
+<table>
+<tr class="head"><th style="width:22%">Accuracy, decisions</th><th>FP16 only</th><th>MXFP8</th><th>+ MXFP6 E3M2</th><th>+ MXFP6 E3M2, MXFP4</th></tr>
+<tr><td>1e-2 OFFLINE</td><td>238.6 · 1.6e-05</td><td>240.6 · 1.4e-04</td><td>234.1 · 1.6e-04</td><td class="bad">not positive definite</td></tr>
+<tr><td>1e-2 ONLINE</td><td>227.1 · 1.6e-05</td><td class="bad">not positive definite</td><td class="bad">not positive definite</td><td class="bad">not positive definite</td></tr>
+<tr><td>1e-4 OFFLINE</td><td>76.4 · 1.3e-06</td><td>76.4 · 3.0e-06</td><td>76.5 · 3.0e-06</td><td>76.8 · 4.0e-06</td></tr>
+<tr><td>1e-4 ONLINE</td><td>171.4 · 1.5e-06</td><td>172.3 · 2.0e-06</td><td>169.6 · 2.4e-06</td><td>172.7 · 2.9e-06</td></tr>
+<tr><td>1e-6 OFFLINE</td><td>48.0 · 2.8e-07</td><td>48.0 · 3.1e-07</td><td>48.1 · 3.7e-07</td><td class="mid">48.2 · 1.1e-06, above the request</td></tr>
+<tr><td>1e-6 ONLINE</td><td>88.9 · 2.8e-07</td><td>88.9 · 2.8e-07</td><td>88.6 · 2.8e-07</td><td>89.2 · 2.8e-07</td></tr>
+</table>
+<p class="unit">Tflop/s at N = 143,360 on one GPU · relative error (residual) at N = 40,960. Scale rule that never clamps.</p>
+<p class="note">Each low-tier GEMM takes the coarsest format its norm allows under the existing rule. At N = 143,360, 83 to 90% of them take MXFP4: 32,928 of 37,737 at 1e-4 with run-time decisions.</p>
+<aside>Throughput stays within 1.5% of FP16 alone in every row that completes, because the casts dominate and are the same cost for every format. Each rung costs accuracy: 1.3e-06 to 4.0e-06 at 1e-4. MXFP6 E2M3 has the unit roundoff of MXFP8, so it is not a rung of its own. At 1e-2 with run-time decisions the N = 40,960 runs keep positive definiteness (1.7e-04 to 3.1e-04) while the N = 143,360 runs lose it.</aside>
+</section>

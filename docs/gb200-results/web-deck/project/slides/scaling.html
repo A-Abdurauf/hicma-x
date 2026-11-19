@@ -1,0 +1,15 @@
+<section id="scaling" data-transition="fade">
+<p class="eyebrow">SCALING · ONE TO FOUR GB200</p>
+<h2>1,020 Tflop/s on four GPUs at N = 286,720, with the single-GPU relative error</h2>
+<table>
+<tr class="head"><th style="width:27%">GEMM tiers, accuracy</th><th>N = 143,360<br>1 / 2 / 4 GPUs</th><th>N = 204,800<br>2 / 4 GPUs</th><th>N = 286,720<br>4 GPUs</th><th>Relative error</th></tr>
+<tr><td>FP16 only, 1e-2</td><td>240 / 436 / 677</td><td>549 / 871</td><td class="good">1,020</td><td>1.6e-05</td></tr>
+<tr><td>TF32 + FP16, 1e-4</td><td>233 / 422 / 664</td><td>535 / 858</td><td class="good">994</td><td>1.6e-05</td></tr>
+<tr><td>FP32 + FP16, 1e-4 ONLINE</td><td>172 / 311 / 530</td><td>391 / 666</td><td>720</td><td>1.5e-06</td></tr>
+<tr><td>MXFP8 below FP16, 1e-4 ONLINE</td><td>172 / 316 / 527</td><td>414 / 652</td><td>712</td><td>2.0e-06</td></tr>
+<tr><td>FP32 + FP16, 1e-6</td><td>48 / 93 / 179</td><td>108 / 211</td><td>228</td><td>2.8e-07</td></tr>
+</table>
+<p class="unit">Tflop/s, one factorization per cell, the job alone on the node. Relative error: residual at N = 40,960 with the same options; identical on four GPUs and on one in 6 of 6 cases.</p>
+<p class="note">Upstream main on four GPUs, same options: 785 Tflop/s at N = 286,720 for FP16 only (branch +30%), 443 with FP8 per tile (branch 869, +96%), 220 at 1e-6 (+4%). Four GPUs give 2.8 times one GPU where the GEMMs are fast and 3.7 times at 1e-6. Positive definiteness kept in all runs.</p>
+<aside>N = 286,720 is 140 by 140 tiles and 447,580 GEMMs; the factorization takes 7.7 s for the FP16 tier at 1e-2 and 34 s at 1e-6. Per GPU that is 255 Tflop/s, above the 240 of one GPU at N = 143,360. Upstream gives the single-GPU residual on four GPUs too, 9 of 9 runs at N = 40,960; it crashed at start-up in 6 of 28 attempts in the scaling job. No residual check exists at the larger sizes; GPU clock at 1,200 of 1,965 MHz throughout.</aside>
+</section>

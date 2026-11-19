@@ -1,0 +1,10 @@
+<section id="negative" data-transition="fade">
+<p class="eyebrow">TRIED, AND NOT WORTH KEEPING</p>
+<h2>Two ideas that did not pay</h2>
+<div class="cols">
+<div class="card"><h3>MXFP16 in place of FP16</h3><p class="body">Blocks of 32 FP16 elements with one scale, multiplied in TF32. Its residual is within 0.4% of FP16 in all 6 cases at N = 40,960, so it is accuracy-neutral.</p><p class="body" style="margin-top:20px">It is slower than FP16 once the FP16 cast is fixed: 189–191 against 208–213 Tflop/s at 1e-2. The gain we first saw came from the slow FP16 cast.</p></div>
+<div class="card"><h3>MXFP8 for FP16, MXFP4 for FP8</h3><p class="body">The same decisions, each tier one format lower. Positive definiteness is lost at 1e-2 in both modes, and at 1e-4 with run-time decisions at N = 143,360.</p><p class="body" style="margin-top:20px">Where the run completes, the residual is 9 to 133 times that of FP16 and above the requested accuracy in 4 of 6 cases. The decisions cannot be reused one tier down.</p></div>
+</div>
+<p class="note">Both stay on the experiment branch behind their own options and are left out of the pull requests.</p>
+<aside>MXFP16 could still matter as a storage or transfer format, 16.25 bits per entry with a wider range than FP16, but that is not implemented and these matrices never overflowed FP16.</aside>
+</section>

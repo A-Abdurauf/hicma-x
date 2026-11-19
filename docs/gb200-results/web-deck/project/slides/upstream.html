@@ -1,0 +1,17 @@
+<section id="upstream" data-transition="fade">
+<p class="eyebrow">AGAINST UPSTREAM MAIN · UNCHANGED OPTIONS</p>
+<h2>Same residuals as upstream, up to 95% faster, and no crashes</h2>
+<div class="cols">
+<div class="card"><p class="num">12 of 12</p><p class="unit">residuals identical to every printed digit at N = 40,960, with FP16 only and with FP8</p></div>
+<div class="card"><p class="num">up to 95%</p><p class="unit">faster at N = 143,360 over 10 pairs, median 21%; same POTRF info and GEMM counts in every completed pair</p></div>
+<div class="card"><p class="num-warn">4 of 30</p><p class="unit">upstream attempts crashed at start-up on this aarch64 node; 0 of 122 reruns on the branch</p></div>
+</div>
+<table class="gap">
+<tr class="head"><th style="width:34%">N = 143,360, Tflop/s</th><th>Upstream main</th><th>Branch</th><th>Gain</th><th>Relative error</th></tr>
+<tr><td>1e-2 OFFLINE, FP16 only</td><td>174.2</td><td>239.3</td><td class="good">+37%</td><td>1.6e-05</td></tr>
+<tr><td>1e-2 OFFLINE, FP16 + FP8</td><td>109.5</td><td>213.2</td><td class="good">+95%</td><td>1.4e-04</td></tr>
+<tr><td>1e-4 ONLINE, FP16 + FP8</td><td>91.0</td><td>157.8</td><td class="good">+73%</td><td>2.0e-06</td></tr>
+</table>
+<p class="unit">Relative error: residual at N = 40,960, identical for both codes. Both built from fresh clones with the same flags. The crash is the warm-up race in PaRSEC class initialization that the branch works around.</p>
+<aside>This is the check that we did not change the existing behaviour: without any MX option the branch computes the same factorization as upstream, only faster, because of the cast fixes. The crash rate is the argument for sending the warm-up fix first.</aside>
+</section>

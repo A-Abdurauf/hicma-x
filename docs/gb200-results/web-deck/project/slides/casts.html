@@ -1,0 +1,20 @@
+<section id="casts" data-transition="fade">
+<p class="eyebrow">CASTS · THE HIDDEN COST</p>
+<h2>The cast fixes alone give up to 37% over the initial code, at the same relative error</h2>
+<div class="cols">
+<div class="card" style="flex:0.75"><p class="num">+37%</p><p class="unit">FP16 only at 1e-2, N = 143,360: 174 → 239 Tflop/s against upstream main; relative error 1.6e-05 before and after</p><p class="body" style="margin-top:28px">The old cast launched one thread per entry, 4.2 million per tile, and blocked the other GPU streams.</p></div>
+<div style="flex:1.25">
+<table>
+<tr class="head"><th style="width:46%">Two operand casts of one GEMM</th><th>Before</th><th>Now</th></tr>
+<tr><td>FP32 → FP16</td><td>17 µs</td><td class="good">8 µs</td></tr>
+<tr><td>FP64 → FP32</td><td>40 µs</td><td class="good">14 µs</td></tr>
+<tr><td>FP32 → FP64</td><td>42 µs</td><td class="good">27 µs</td></tr>
+<tr><td>MXFP8 encode</td><td>26 µs</td><td class="good">11 µs</td></tr>
+<tr><td>FP8 codes, one scale per tile</td><td>20 µs</td><td class="mid">no gain found</td></tr>
+</table>
+<p class="unit">Kernel benchmark, 2048 × 2048 tiles, 4 to 8 streams at once. Same output bits.</p>
+</div>
+</div>
+<p class="note">Second round, committed today: 16-byte loads in the casts, and an MX encode with the format fixed at compile time, which also takes MXFP6 and MXFP4 from 25 to 12 µs. In the factorization the second round adds 13% at 1e-2 over the first fix.</p>
+<aside>Lesson for every later timing: time a kernel with several streams at once, the way PaRSEC drives the GPU. Alone, the old FP16 cast was the fastest cast we had; in the factorization it was the slowest. The FP8 cast cannot drop the transposition because cuBLASLt takes plain FP8 operands only transposed.</aside>
+</section>

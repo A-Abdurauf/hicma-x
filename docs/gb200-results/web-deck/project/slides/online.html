@@ -1,0 +1,16 @@
+<section id="online" data-transition="fade">
+<p class="eyebrow">ONLINE AND ONLINE-mx · GEMMS PER FORMAT</p>
+<h2>ONLINE-mx: 60% of the GEMMs in MXFP4 at 1e-4, 9% faster than FP8 per tile</h2>
+<table>
+<tr class="head"><th style="width:19%">Run</th><th>FP32</th><th>FP16</th><th>FP8</th><th>MXFP8</th><th>MXFP6</th><th>MXFP4</th><th>Tflop/s</th><th>Relative error</th></tr>
+<tr><td>1e-2 ONLINE</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="bad">lost</td><td>1.7e-04</td></tr>
+<tr><td>1e-2 ONLINE-mx</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="bad">lost</td><td>3.1e-04</td></tr>
+<tr><td>1e-4 ONLINE</td><td>6.3</td><td>24.8</td><td>68.9</td><td>–</td><td>–</td><td>–</td><td>157.8</td><td>2.0e-06</td></tr>
+<tr><td>1e-4 ONLINE-mx</td><td>6.3</td><td>24.8</td><td>–</td><td>4.5</td><td>4.3</td><td>60.2</td><td>172.7</td><td>2.9e-06</td></tr>
+<tr><td>1e-6 ONLINE</td><td>29.4</td><td>28.3</td><td>42.3</td><td>–</td><td>–</td><td>–</td><td>86.3</td><td>2.8e-07</td></tr>
+<tr><td>1e-6 ONLINE-mx</td><td>29.4</td><td>28.3</td><td>–</td><td>3.7</td><td>3.5</td><td>35.1</td><td>89.2</td><td>2.8e-07</td></tr>
+</table>
+<p class="unit">Formats: % of the 54,740 GEMMs at N = 143,360 on one GPU. Relative error: residual at N = 40,960. lost: not positive definite at N = 143,360.</p>
+<p class="note">At 1e-2 every ONLINE run loses positive definiteness at N = 143,360, the existing FP8 tier included, so its shares are left out; the same runs complete at N = 40,960. With NVFP4 in place of MXFP6 and MXFP4: 161.6 Tflop/s and 2.3e-06 at 1e-4, 86.9 and 2.8e-07 at 1e-6.</p>
+<aside>ONLINE decides per GEMM at run time. At 1e-4 the low tier is 37,737 GEMMs: MXFP8 2,482, MXFP6 2,327, MXFP4 32,928. ONLINE-mx is faster than plain ONLINE at 1e-4 because the MX encode is cheaper than the FP8 cast with one scale per tile; the relative error goes from 2.0e-06 to 2.9e-06, within the request. At 1e-2 the failing minors are 92,152 (ONLINE), 34,926 (ONLINE-mx) and 35,037 (with NVFP4).</aside>
+</section>

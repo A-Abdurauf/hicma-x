@@ -1,0 +1,28 @@
+/* Lab status deck: light slides, one dark cover, blue accent, orange for cautions */
+section { padding:128px; background:#F7F8FA; color:#10141A; font-family:'Inter', Arial, sans-serif; display:flex; flex-direction:column; }
+.dark { background:#10141A; color:#F2F4F7; }
+h1 { font-family:'Space Grotesk', Arial, sans-serif; font-size:104px; font-weight:600; line-height:1.05; letter-spacing:-2px; }
+h2 { font-family:'Space Grotesk', Arial, sans-serif; font-size:54px; font-weight:600; line-height:1.14; letter-spacing:-1px; margin-bottom:40px; }
+h3 { font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; line-height:1.2; margin-bottom:14px; }
+p { font-size:30px; line-height:1.4; }
+.eyebrow { font-family:'IBM Plex Mono', 'Courier New', monospace; font-size:24px; letter-spacing:3px; color:#1C5CAB; margin-bottom:20px; }
+.eyebrow-dark { font-family:'IBM Plex Mono', 'Courier New', monospace; font-size:24px; letter-spacing:3px; color:#86B6EF; margin-bottom:36px; }
+.lede { font-size:34px; line-height:1.4; color:#C3C8D0; margin-top:40px; }
+.cols { display:flex; flex-direction:row; gap:40px; }
+.card { flex:1; background:#FCFCFB; border:2px solid #DFE3E8; border-radius:14px; padding:32px 36px; }
+.body { font-size:28px; line-height:1.42; color:#3A424D; }
+.num { font-family:'Space Grotesk', Arial, sans-serif; font-size:84px; font-weight:600; line-height:1.08; color:#1C5CAB; }
+.num-warn { font-family:'Space Grotesk', Arial, sans-serif; font-size:84px; font-weight:600; line-height:1.08; color:#B4531A; }
+.num-s { font-family:'Space Grotesk', Arial, sans-serif; font-size:60px; font-weight:600; line-height:1.1; color:#1C5CAB; }
+.num-s-warn { font-family:'Space Grotesk', Arial, sans-serif; font-size:60px; font-weight:600; line-height:1.1; color:#B4531A; }
+.unit { font-size:26px; line-height:1.4; color:#5B6470; margin-top:8px; }
+table { width:100%; font-size:27px; font-family:'Inter', Arial, sans-serif; color:#10141A; }
+.head { background:#E6EAF0; }
+.good { color:#0B6B2E; }
+.bad { color:#B3261E; }
+.mid { color:#8A5A00; }
+.note { font-size:26px; line-height:1.42; color:#3A424D; margin-top:32px; }
+.gap { margin-top:36px; }
+.foot { position:absolute; left:128px; bottom:64px; width:1664px; font-family:'IBM Plex Mono', 'Courier New', monospace; font-size:24px; color:#9AA3AE; }
+.points { font-size:31px; line-height:1.42; color:#10141A; }
+.points li { margin-top:14px; margin-bottom:14px; }

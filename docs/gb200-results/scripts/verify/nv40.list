@@ -1,0 +1,24 @@
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline nv_nvfp4 --mx_format nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline nv_nvfp4emul --mx_format nvfp4 --mx_emulate 1
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline nv_8_nvfp4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline nv_mxfp4 --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-2 online nv_nvfp4 --mx_format nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 online nv_nvfp4emul --mx_format nvfp4 --mx_emulate 1
+hicma-x-mx/build-lad 3d40k 1.0e-2 online nv_8_nvfp4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 online nv_mxfp4 --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline nv_nvfp4 --mx_format nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline nv_nvfp4emul --mx_format nvfp4 --mx_emulate 1
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline nv_8_nvfp4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline nv_mxfp4 --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-4 online nv_nvfp4 --mx_format nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 online nv_nvfp4emul --mx_format nvfp4 --mx_emulate 1
+hicma-x-mx/build-lad 3d40k 1.0e-4 online nv_8_nvfp4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 online nv_mxfp4 --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline nv_nvfp4 --mx_format nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline nv_nvfp4emul --mx_format nvfp4 --mx_emulate 1
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline nv_8_nvfp4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline nv_mxfp4 --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-6 online nv_nvfp4 --mx_format nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 online nv_nvfp4emul --mx_format nvfp4 --mx_emulate 1
+hicma-x-mx/build-lad 3d40k 1.0e-6 online nv_8_nvfp4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder nvfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 online nv_mxfp4 --mx_format mxfp4 --mx_scale_rule 1

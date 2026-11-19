@@ -1,0 +1,13 @@
+<section id="next" data-transition="fade">
+<p class="eyebrow">NEXT STEPS AND DECISIONS</p>
+<h2>What we propose to do next</h2>
+<ul class="points">
+<li><b>Send the fixes that are not about MX upstream first:</b> the casts, the TF32 bit of --tensor_gemm, and the aarch64 warm-up fix. Few lines, no Blackwell needed, the largest measured gains.</li>
+<li><b>The cuBLAS-only path works:</b> MXFP8 and NVFP4 through cuBLASLt, tested on a build without CUTLASS. Next for it: a one-pass NVFP4 encode, to close the 1 to 8% gap.</li>
+<li><b>TRSM:</b> the next bottleneck once the GEMMs are fast, at 2.45 ms per solve.</li>
+<li><b>GPU clock:</b> ask for the 1,200 MHz setting to be lifted, then remeasure.</li>
+<li><b>Still untested:</b> two MPI ranks, a CPU-only build.</li>
+</ul>
+<p class="note">Constraint we keep: nothing added may change the flow of the existing runs or tests. Every new path sits behind its own option, and the comparison with upstream main is the check.</p>
+<aside>Decisions for the room: whether the three non-MX fixes go as their own pull request first, whether TF32 for the FP32 tier stays a user switch, and who can raise the GPU clock question with the system team.</aside>
+</section>

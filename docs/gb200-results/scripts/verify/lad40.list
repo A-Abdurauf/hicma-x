@@ -1,0 +1,36 @@
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline lad_8 --mx_format mxfp8 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline lad_8_6 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline lad_8_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline lad_8_6_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline lad_8_6_4_ocp --mx_format mxfp8 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 offline lad_base_nofp8 --fp8 0
+hicma-x-mx/build-lad 3d40k 1.0e-2 online lad_8 --mx_format mxfp8 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-2 online lad_8_6 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2
+hicma-x-mx/build-lad 3d40k 1.0e-2 online lad_8_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 online lad_8_6_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 online lad_8_6_4_ocp --mx_format mxfp8 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-2 online lad_base_nofp8 --fp8 0
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline lad_8 --mx_format mxfp8 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline lad_8_6 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline lad_8_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline lad_8_6_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline lad_8_6_4_ocp --mx_format mxfp8 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 offline lad_base_nofp8 --fp8 0
+hicma-x-mx/build-lad 3d40k 1.0e-4 online lad_8 --mx_format mxfp8 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-4 online lad_8_6 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2
+hicma-x-mx/build-lad 3d40k 1.0e-4 online lad_8_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 online lad_8_6_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 online lad_8_6_4_ocp --mx_format mxfp8 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-4 online lad_base_nofp8 --fp8 0
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline lad_8 --mx_format mxfp8 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline lad_8_6 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline lad_8_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline lad_8_6_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline lad_8_6_4_ocp --mx_format mxfp8 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 offline lad_base_nofp8 --fp8 0
+hicma-x-mx/build-lad 3d40k 1.0e-6 online lad_8 --mx_format mxfp8 --mx_scale_rule 1
+hicma-x-mx/build-lad 3d40k 1.0e-6 online lad_8_6 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2
+hicma-x-mx/build-lad 3d40k 1.0e-6 online lad_8_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 online lad_8_6_4 --mx_format mxfp8 --mx_scale_rule 1 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 online lad_8_6_4_ocp --mx_format mxfp8 --mx_ladder mxfp6_e3m2,mxfp4
+hicma-x-mx/build-lad 3d40k 1.0e-6 online lad_base_nofp8 --fp8 0

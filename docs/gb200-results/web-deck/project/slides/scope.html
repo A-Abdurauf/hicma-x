@@ -1,0 +1,15 @@
+<section id="scope" data-transition="fade">
+<p class="eyebrow">WORKLOADS</p>
+<h2>What we ran: tile Cholesky of covariance matrices, on one to four GB200</h2>
+<div class="cols">
+<div class="card"><h3>Matrices</h3><p class="body">3D squared exponential, N = 143,360, for throughput and positive definiteness; 3D and 2D, N = 40,960, for the residual. Tiles of 2,048.</p></div>
+<div class="card"><h3>GEMM tiers</h3><p class="body">FP64, FP32 or TF32, FP16, then a low tier: FP8 per tile, MXFP8, MXFP6 or MXFP4, native and emulated. Also MXFP16.</p></div>
+<div class="card"><h3>Decisions</h3><p class="body">Accuracy 1e-2 to 1e-9. Precision chosen before the factorization (OFFLINE) or per GEMM at run time (ONLINE).</p></div>
+</div>
+<div class="cols gap">
+<div><p class="num">≈ 1,000</p><p class="unit">factorizations, each a single run</p></div>
+<div><p class="num">1 of 4</p><p class="unit">GPUs per run, except the scaling runs on 2 and 4 GPUs up to N = 286,720</p></div>
+<div><p class="num">40,960</p><p class="unit">largest size with a residual check</p></div>
+</div>
+<aside>At 143,360 we have no residual, only the POTRF info, the GEMM count per tier and the throughput. Every accuracy statement comes from the 40,960 runs. All timings are single runs on a shared node; repeats land within about 1 percent.</aside>
+</section>

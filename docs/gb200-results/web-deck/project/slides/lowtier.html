@@ -1,0 +1,12 @@
+<section id="lowtier" data-transition="fade">
+<p class="eyebrow">LOW TIERS AGAINST FP16 · N = 143,360</p>
+<h2>With every cast fixed, the MX tiers are level with FP16, not ahead</h2>
+<div class="cols">
+<div class="card"><h3>First measurements</h3><p class="num-s-warn">−37% to −1.5%</p><p class="unit">every low tier behind FP16</p></div>
+<div class="card"><h3>FP8 and MX casts fixed</h3><p class="num-s">+0.4% to +8.9%</p><p class="unit">ahead, but against an FP16 tier slowed by its own cast</p></div>
+<div class="card"><h3>Every cast fixed</h3><p class="num-s">0.0% to +0.8%</p><p class="unit">MXFP8 and MXFP4 against FP16, 8 runs at 1e-4 and 1e-6; FP8 per tile 0.6% to 8% behind</p></div>
+</div>
+<p class="note">At 1e-4 with run-time decisions: FP16 only 171.7 Tflop/s (relative error 1.5e-06), MXFP8 173.1 (2.5e-06), MXFP4 172.2 (3.1e-06), FP8 per tile 157.8 (2.0e-06). Relative errors from N = 40,960.</p>
+<p class="note">Storage stays FP64 or FP32 in both modes, so every low-precision GEMM casts both operands. The speed case for MX rests on that cast; the remaining case is memory.</p>
+<aside>A low-tier multiply is faster than the FP16 one, 14 against 19 microseconds, but that is 5 microseconds on a GEMM whose casts cost 8 to 20. At a tile size of 4,096 the multiply weighs more and the low tiers should do better; that has not been rerun with the new casts.</aside>
+</section>

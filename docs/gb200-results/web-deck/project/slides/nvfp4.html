@@ -1,0 +1,16 @@
+<section id="nvfp4" data-transition="fade">
+<p class="eyebrow">NVFP4 · NEW TODAY · THROUGH cuBLASLt, NO CUTLASS</p>
+<h2>NVFP4 holds where MXFP4 breaks, at 1 to 8% lower throughput</h2>
+<table>
+<tr class="head"><th style="width:22%">Accuracy, decisions</th><th>FP16 only</th><th>MXFP4</th><th>NVFP4</th><th>MXFP8 + NVFP4</th></tr>
+<tr><td>1e-2 OFFLINE</td><td>238.5 · 1.6e-05</td><td class="bad">not positive definite</td><td class="good">220.0 · 1.5e-04</td><td class="good">219.7 · 2.0e-04</td></tr>
+<tr><td>1e-2 ONLINE</td><td>227.1 · 1.6e-05</td><td class="bad">not positive definite</td><td class="bad">not positive definite</td><td class="bad">not positive definite</td></tr>
+<tr><td>1e-4 OFFLINE</td><td>76.4 · 1.3e-06</td><td>76.8 · 3.1e-06</td><td>75.4 · 2.0e-06</td><td>75.4 · 3.3e-06</td></tr>
+<tr><td>1e-4 ONLINE</td><td>172.6 · 1.5e-06</td><td>173.2 · 2.4e-06</td><td>161.1 · 2.0e-06</td><td>161.6 · 2.3e-06</td></tr>
+<tr><td>1e-6 OFFLINE</td><td>48.0 · 2.8e-07</td><td class="mid">48.1 · 1.1e-06, above the request</td><td>47.8 · 7.2e-07</td><td>47.8 · 7.2e-07</td></tr>
+<tr><td>1e-6 ONLINE</td><td>88.7 · 2.8e-07</td><td>89.2 · 2.8e-07</td><td>86.9 · 2.8e-07</td><td>86.9 · 2.8e-07</td></tr>
+</table>
+<p class="unit">Tflop/s at N = 143,360 on one GPU · relative error (residual) at N = 40,960. MXFP4 and NVFP4 run the same GEMMs.</p>
+<p class="note">NVFP4 has the 4-bit elements of MXFP4 in blocks of 16, with an FP8 scale per block and one scale per tile. A build without CUTLASS runs MXFP8 + NVFP4 with the same residuals to every printed digit.</p>
+<aside>Checks: codes, scales and values equal to the same arithmetic on the host bit for bit; native against emulated GEMM within 8.2e-07; native and emulated factorizations agree in 6 of 6 pairs, residuals within 0.02%. NVFP4 is slower because its encode reads the tile twice, 19.5 against 11.4 microseconds for both operands; its GEMM is as fast as that of MXFP4. At 1e-2 with run-time decisions it still loses positive definiteness, but at minor 126,585 of 143,360 against 64,591 for MXFP4.</aside>
+</section>
