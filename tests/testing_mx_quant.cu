@@ -311,7 +311,7 @@ int main(int argc, char **argv)
     srand(argc > 1 ? (unsigned)atoi(argv[1]) : 2026u);
 
     /* The table against Table 1 of the paper and the definition of the formats */
-    for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+    for( int f = 1; f < HICMA_MX_NVFP4; f++ ) {   /* The formats with blocks of 32; nvfp4: testing_mx_native */
         const hicma_mx_format_params_t *p = &hicma_mx_formats[f];
         std::vector<double> v = ref_values(f);
         bool ok = v.back() == p->fmax && p->fmin == std::ldexp(1.0, p->emin)
@@ -328,7 +328,7 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+    for( int f = 1; f < HICMA_MX_NVFP4; f++ ) {   /* The formats with blocks of 32; nvfp4: testing_mx_native */
         /* 67 x 100 with a leading dimension of 71: a partial last block */
         for( int kind = 0; kind < 3; kind++ ) {
             test_tile(f, 8, kind, 67, 100, 71);

@@ -3529,13 +3529,15 @@ void hicma_parsec_core_syrk_runtime_decision_gpu( parsec_tiled_matrix_t* descA,
  * or FP8 E4M3 scaled per tile), in FP32 and in the layout of S. The FP32 GEMM
  * on such operands is the emulation of the low-precision GEMM.
  *
- * @param[in] scale  4 floats of the stream's fp8_scale (per-tile FP8 only)
+ * @param[in] scale  4 floats of the stream's fp8_scale (per-tile FP8 and NVFP4)
  */
 static void hicma_parsec_lp_emulate_operand( hicma_parsec_params_t *params_tlr,
         int src_elem_size, int nrows, int ncols, const void *S, int lds,
         float *T, int ldt, float *scale, cudaStream_t stream )
 {
-    if( HICMA_MX_NONE != params_tlr->mx_format ) {
+    if( HICMA_MX_NVFP4 == params_tlr->mx_format ) {
+        hicma_nvfp4_quantize_GPU( src_elem_size, nrows, ncols, S, lds, T, ldt, scale, stream );
+    } else if( HICMA_MX_NONE != params_tlr->mx_format ) {
         hicma_mx_quantize_GPU( params_tlr->mx_format, src_elem_size, nrows, ncols, S, lds, T, ldt, stream );
     } else {
         hicma_fp8_scaled_emulate_GPU( src_elem_size, nrows, ncols, S, lds, T, ldt,

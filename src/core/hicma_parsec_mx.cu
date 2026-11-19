@@ -39,6 +39,15 @@ static mx_fmt mx_fmt_of(int format)
     return f;
 }
 
+/* The kernels of the block-of-32 formats do not run NVFP4 */
+static void mx_check_not_nvfp4(int format)
+{
+    if( HICMA_MX_NVFP4 == format ) {
+        fprintf(stderr, "MX: nvfp4 has its own functions: hicma_nvfp4_encode_GPU and hicma_nvfp4_quantize_GPU\n");
+        exit(1);
+    }
+}
+
 static void mx_check_elem_size(int src_elem_size)
 {
     if( 8 != src_elem_size && 4 != src_elem_size && 2 != src_elem_size ) {
@@ -382,6 +391,172 @@ __global__ void mx_cast16_kernel( int rule, int nrows, int ncols, const T *S, in
     }
 }
 
+/* ---- NVFP4 ----
+ *
+ * E2M1 elements in blocks of 16 along a row, each block with an E4M3 scale,
+ * and one power-of-two scale for the tile (hicma_nvfp4_encode_GPU). Three
+ * kernels: the largest magnitude of the tile, its scale, then the blocks. */
+
+__device__ __forceinline__ float nvfp4_absf(float v)  { return fabsf(v); }
+__device__ __forceinline__ float nvfp4_absf(__half v) { return fabsf(__half2float(v)); }
+__device__ __forceinline__ float nvfp4_absf(double v) { return (float)fabs(v); }
+
+/* x of the grid is the row, y a chunk of 32 columns; one atomicMax per warp.
+ * Non-negative floats order like their bit patterns. */
+template <typename T>
+__global__ void nvfp4_amax_kernel( int nrows, int ncols, const T *S, int lds, unsigned int *amax_bits )
+{
+    const int row = blockIdx.x * blockDim.x + threadIdx.x;
+    float m = 0.0f;
+    if( row < nrows ) {
+        const int col0 = blockIdx.y * 32;
+        const int col1 = (col0 + 32 < ncols) ? col0 + 32 : ncols;
+        for( int j = col0; j < col1; j++ ) {
+            m = fmaxf(m, nvfp4_absf(S[(size_t)j * lds + row]));
+        }
+    }
+    for( int o = 16; o > 0; o >>= 1 ) {
+        m = fmaxf(m, __shfl_down_sync(0xffffffffu, m, o));
+    }
+    if( 0 == (threadIdx.x & 31) && m > 0.0f ) atomicMax(amax_bits, __float_as_uint(m));
+}
+
+/* tile[1] = X = 2^t, t = floor(log2(amax)) - 10, from the bits of amax in
+ * tile[0]; tile[0] goes back to zero for the next tile. X and 1/X stay
+ * normal floats. */
+__global__ void nvfp4_tile_scale_kernel( float *tile )
+{
+    const float amax = __uint_as_float(*(const unsigned int *)tile);
+    int t = 0;
+    if( amax > 0.0f && isfinite(amax) ) {
+        t = mx_ilog2_bits(amax) - 10;
+        t = t < -100 ? -100 : (t > 100 ? 100 : t);
+    }
+    tile[1] = mx_pow2_normal(t, 1.0f);
+    *(unsigned int *)tile = 0u;
+}
+
+/* One block of one row: its first nvalid entries come from the operand.
+ * Returns the code of the E4M3 scale; codes[j] is the 4-bit code of entry j
+ * (0 from nvalid on) and *scale_value the value of the scale. R is the
+ * arithmetic: float, or double for FP64 sources. */
+template <typename T, typename R>
+__device__ __forceinline__ unsigned nvfp4_block( const int nvalid, const T *S, int lds, int row, int col0,
+        R inv_tile, unsigned *codes, R *scale_value )
+{
+    R a[HICMA_NVFP4_BLOCK];
+    R amax = (R)0;
+    for( int j = 0; j < nvalid; j++ ) {
+        const R v = mx_value_of(S, (size_t)(col0 + j) * lds + row);
+        const R av = mx_fabs(v);
+        a[j] = v;
+        if( av > amax ) amax = av;
+    }
+    /* Scale: amax / (6 X) to the nearest E4M3 number, from the smallest (code
+     * 1, 2^-9) to the largest (code 126, 448). A block of zeros takes 1. */
+    unsigned sc = 0x38u;
+    if( amax > (R)0 ) {
+        R d = amax * inv_tile / (R)6;
+        if( !(d < (R)448) ) d = (R)448;
+        const int e = mx_ilog2_clip(d, -6);
+        sc = ((unsigned)(e + 6) << 3) + (unsigned)rint(d * mx_pow2_normal(3 - e, d));
+        sc = sc < 1u ? 1u : (sc > 126u ? 126u : sc);
+    }
+    const unsigned sm = sc & 7u, sx = sc >> 3;
+    const R sval = (0u == sx) ? (R)sm * mx_pow2_normal(-9, amax)
+                              : (R)(8u + sm) * mx_pow2_normal((int)sx - 10, amax);
+    *scale_value = sval;
+    const R r = inv_tile / sval;
+    for( int j = 0; j < HICMA_NVFP4_BLOCK; j++ ) {
+        unsigned code = 0u;
+        if( j < nvalid ) {
+            /* E2M1: spacing 2^(e-1) at y, for e = max(floor(log2(y)), 0) */
+            const R y = mx_fabs(a[j]) * r;
+            if( !(y < (R)6) ) {
+                code = 7u;
+            } else {
+                const int e = mx_ilog2_clip(y, 0);
+                code = ((unsigned)e << 1) + (unsigned)rint(y * mx_pow2_normal(1 - e, y));
+            }
+            if( a[j] < (R)0 ) code |= 8u;
+        }
+        codes[j] = code;
+    }
+    return sc;
+}
+
+/* Value of a 4-bit E2M1 code */
+__device__ __forceinline__ float nvfp4_value( unsigned code )
+{
+    const unsigned m = code & 1u, x = (code >> 1) & 3u;
+    const float q = (0u == x) ? 0.5f * (float)m : (float)(2u + m) * mx_pow2_normal((int)x - 2, 1.0f);
+    return (code & 8u) ? -q : q;
+}
+
+/* One thread per 32 columns of a row, padding included: two blocks, each a
+ * word of 64 bits of codes. x of the grid is the row, y the pair of blocks. */
+template <typename T, typename R>
+__global__ void nvfp4_encode_kernel( int nrows, int ncols, const T *S, int lds,
+        uint8_t *codes, int ldk, uint8_t *scales, const float *tile )
+{
+    const int row = blockIdx.x * blockDim.x + threadIdx.x;
+    if( row >= nrows ) return;
+    const R inv_tile = (R)1 / (R)tile[1];
+    const int nblk = ldk / HICMA_NVFP4_BLOCK;
+    unsigned long long *p = (unsigned long long *)codes + (size_t)row * nblk + 2 * blockIdx.y;
+    for( int h = 0; h < 2; h++ ) {
+        const int blk = 2 * blockIdx.y + h;
+        const int left = ncols - blk * HICMA_NVFP4_BLOCK;
+        unsigned c[HICMA_NVFP4_BLOCK], sc;
+        R sval;
+        if( left >= HICMA_NVFP4_BLOCK ) {
+            sc = nvfp4_block<T, R>( HICMA_NVFP4_BLOCK, S, lds, row, blk * HICMA_NVFP4_BLOCK, inv_tile, c, &sval );
+        } else {
+            sc = nvfp4_block<T, R>( left > 0 ? left : 0, S, lds, row, blk * HICMA_NVFP4_BLOCK, inv_tile, c, &sval );
+        }
+        unsigned long long acc = 0ull;
+        for( int j = 0; j < HICMA_NVFP4_BLOCK; j++ ) acc |= (unsigned long long)c[j] << (4 * j);
+        p[h] = acc;
+        scales[ ((size_t)(blk / 4) + (size_t)(row / 128) * (nblk / 4)) * 512
+                + (row % 32) * 16 + ((row % 128) / 32) * 4 + blk % 4 ] = (uint8_t)sc;
+    }
+}
+
+/* The values of the same codes and scales, in the layout of the source */
+template <typename T, typename R>
+__global__ void nvfp4_quantize_kernel( int nrows, int ncols, const T *S, int lds,
+        float *V, int ldv, const float *tile )
+{
+    const int row = blockIdx.x * blockDim.x + threadIdx.x;
+    if( row >= nrows ) return;
+    const R inv_tile = (R)1 / (R)tile[1];
+    for( int h = 0; h < 2; h++ ) {
+        const int col0 = (2 * blockIdx.y + h) * HICMA_NVFP4_BLOCK;
+        const int left = ncols - col0;
+        if( left <= 0 ) return;
+        unsigned c[HICMA_NVFP4_BLOCK];
+        R sval;
+        if( left >= HICMA_NVFP4_BLOCK ) {
+            nvfp4_block<T, R>( HICMA_NVFP4_BLOCK, S, lds, row, col0, inv_tile, c, &sval );
+        } else {
+            nvfp4_block<T, R>( left, S, lds, row, col0, inv_tile, c, &sval );
+        }
+        /* At most 6 significant bits and a power of two: exact in FP32 */
+        const float sx = (float)sval * tile[1];
+        const int n = left < HICMA_NVFP4_BLOCK ? left : HICMA_NVFP4_BLOCK;
+        for( int j = 0; j < n; j++ ) V[(size_t)(col0 + j) * ldv + row] = nvfp4_value(c[j]) * sx;
+    }
+}
+
+/* tile[1] = the scale of the tile, on the stream */
+template <typename T>
+static void nvfp4_tile_scale_launch( int nrows, int ncols, const T *S, int lds, float *tile, cudaStream_t stream )
+{
+    const dim3 grid((nrows + MX_ENCODE_THREADS - 1) / MX_ENCODE_THREADS, (ncols + 31) / 32);
+    nvfp4_amax_kernel<T><<<grid, MX_ENCODE_THREADS, 0, stream>>>(nrows, ncols, S, lds, (unsigned int *)tile);
+    nvfp4_tile_scale_kernel<<<1, 1, 0, stream>>>(tile);
+}
+
 __global__ void mx_decode_kernel( mx_fmt f, int nrows, int ncols,
         const uint8_t *codes, int ldk, const uint8_t *scales, float *T, int ldt )
 {
@@ -449,6 +624,7 @@ void hicma_mx_quantize_GPU( int format, int src_elem_size, int nrows, int ncols,
         const void *S, int lds, float *T, int ldt, cudaStream_t stream )
 {
     mx_check_elem_size(src_elem_size);
+    mx_check_not_nvfp4(format);
     if( nrows <= 0 || ncols <= 0 ) return;
     mx_quantize_kernel<<<mx_grid(nrows, ncols), HICMA_MX_THREADS, 0, stream>>>(
             mx_fmt_of(format), src_elem_size, nrows, ncols, S, lds, T, ldt);
@@ -476,6 +652,7 @@ void hicma_mx_cast16_GPU( int src_elem_size, int nrows, int ncols,
 /* The encoders and the decoder below hold a code in a byte */
 static void mx_check_byte_codes(int format)
 {
+    mx_check_not_nvfp4(format);
     if( hicma_mx_elem_bits(format) > 8 ) {
         fprintf(stderr, "MX: %s has no codes of at most 8 bits: use hicma_mx_cast16_GPU\n", hicma_mx_formats[format].name);
         exit(1);
@@ -563,6 +740,53 @@ void hicma_mx_encode_cols_GPU( int format, int src_elem_size, int nrows, int nco
         exit(1);
     }
     mx_encode_native_launch(format, src_elem_size, nrows, ncols, S, lds, codes, ldk, scales, ldr, stream);
+}
+
+void hicma_nvfp4_encode_GPU( int src_elem_size, int nrows, int ncols,
+        const void *S, int lds, uint8_t *codes, int ldk, uint8_t *scales, float *tile,
+        cudaStream_t stream )
+{
+    mx_check_elem_size(src_elem_size);
+    if( ldk < ncols || 0 != ldk % 128 ) {
+        fprintf(stderr, "NVFP4: ldk %d is not a multiple of 128 of at least %d\n", ldk, ncols);
+        exit(1);
+    }
+    if( nrows <= 0 || ncols <= 0 ) return;
+    const dim3 grid((nrows + MX_ENCODE_THREADS - 1) / MX_ENCODE_THREADS, ldk / 32);
+    if( 8 == src_elem_size ) {
+        nvfp4_tile_scale_launch<double>(nrows, ncols, (const double *)S, lds, tile, stream);
+        nvfp4_encode_kernel<double, double><<<grid, MX_ENCODE_THREADS, 0, stream>>>(
+                nrows, ncols, (const double *)S, lds, codes, ldk, scales, tile);
+    } else if( 4 == src_elem_size ) {
+        nvfp4_tile_scale_launch<float>(nrows, ncols, (const float *)S, lds, tile, stream);
+        nvfp4_encode_kernel<float, float><<<grid, MX_ENCODE_THREADS, 0, stream>>>(
+                nrows, ncols, (const float *)S, lds, codes, ldk, scales, tile);
+    } else {
+        nvfp4_tile_scale_launch<__half>(nrows, ncols, (const __half *)S, lds, tile, stream);
+        nvfp4_encode_kernel<__half, float><<<grid, MX_ENCODE_THREADS, 0, stream>>>(
+                nrows, ncols, (const __half *)S, lds, codes, ldk, scales, tile);
+    }
+}
+
+void hicma_nvfp4_quantize_GPU( int src_elem_size, int nrows, int ncols,
+        const void *S, int lds, float *T, int ldt, float *tile, cudaStream_t stream )
+{
+    mx_check_elem_size(src_elem_size);
+    if( nrows <= 0 || ncols <= 0 ) return;
+    const dim3 grid((nrows + MX_ENCODE_THREADS - 1) / MX_ENCODE_THREADS, (ncols + 31) / 32);
+    if( 8 == src_elem_size ) {
+        nvfp4_tile_scale_launch<double>(nrows, ncols, (const double *)S, lds, tile, stream);
+        nvfp4_quantize_kernel<double, double><<<grid, MX_ENCODE_THREADS, 0, stream>>>(
+                nrows, ncols, (const double *)S, lds, T, ldt, tile);
+    } else if( 4 == src_elem_size ) {
+        nvfp4_tile_scale_launch<float>(nrows, ncols, (const float *)S, lds, tile, stream);
+        nvfp4_quantize_kernel<float, float><<<grid, MX_ENCODE_THREADS, 0, stream>>>(
+                nrows, ncols, (const float *)S, lds, T, ldt, tile);
+    } else {
+        nvfp4_tile_scale_launch<__half>(nrows, ncols, (const __half *)S, lds, tile, stream);
+        nvfp4_quantize_kernel<__half, float><<<grid, MX_ENCODE_THREADS, 0, stream>>>(
+                nrows, ncols, (const __half *)S, lds, T, ldt, tile);
+    }
 }
 
 void hicma_mx_decode_GPU( int format, int nrows, int ncols,

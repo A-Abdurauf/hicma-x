@@ -332,11 +332,11 @@ static int parse_arguments_parsing(int argc, char **argv, hicma_parsec_params_t 
         {"adaptive_memory", "0: memory allocated once; 1: memory reallocated per tile after precision decision", 0, &params->adaptive_memory},
         {"fp8", "FP8 GEMMs in kinds 8, 9 and 10: 1 (default) use them when every GPU has compute capability >= 8.9; 0: never (those tiles use HP)", 0, &params->fp8},
         {"fp8_scaling", "FP8 GEMMs: 1 (default) scale each operand tile by a power of two from its max entry; 0: unscaled", 0, &params->fp8_scaling},
-        {"mx_format", "Format of the GEMMs of the FP8 tier in kinds 8, 9 and 10: none (default, FP8 E4M3 scaled per tile), mxfp8, mxfp6_e2m3, mxfp6_e3m2 or mxfp4 (OCP MX, blocks of 32). The MX formats run natively on GPUs of compute capability 10.0 (mxfp8 through cuBLASLt; the others need a HICMA_PARSEC_MX_CUTLASS build), or emulated on any GPU with --mx_emulate 1", 2, &params->mx_format_name},
-        {"mx_scale_rule", "Scale of an MX block of largest magnitude amax: 0 (default) 2^(floor(log2(amax)) - emax), the rule of the OCP specification, entries above fmax times the scale saturate; 1: the smallest power of two for which none saturates", 0, &params->mx_scale_rule},
-        {"mx_backend", "Kernel of the native MX GEMMs: auto (default: cublaslt for mxfp8, cutlass for the others), cublaslt or cutlass", 2, &params->mx_backend_name},
+        {"mx_format", "Format of the GEMMs of the FP8 tier in kinds 8, 9 and 10: none (default, FP8 E4M3 scaled per tile), mxfp8, mxfp6_e2m3, mxfp6_e3m2 or mxfp4 (OCP MX, blocks of 32), or nvfp4 (E2M1 in blocks of 16 with an FP8 scale, and a scale per tile). They run natively on GPUs of compute capability 10.0 (mxfp8 and nvfp4 through cuBLASLt; the others need a HICMA_PARSEC_MX_CUTLASS build), or emulated on any GPU with --mx_emulate 1", 2, &params->mx_format_name},
+        {"mx_scale_rule", "Scale of an MX block of largest magnitude amax: 0 (default) 2^(floor(log2(amax)) - emax), the rule of the OCP specification, entries above fmax times the scale saturate; 1: the smallest power of two for which none saturates. Not for nvfp4, whose scales are FP8 numbers", 0, &params->mx_scale_rule},
+        {"mx_backend", "Kernel of the native MX GEMMs: auto (default: cublaslt for mxfp8 and nvfp4, cutlass for the others), cublaslt or cutlass", 2, &params->mx_backend_name},
         {"mx_format_hp", "Experiment: run the GEMMs of the FP16 tier of kinds 8 and 10 natively in this MX format instead of FP16: mxfp8, mxfp6_e2m3, mxfp6_e3m2, mxfp4, or mxfp16 (blocks of 32 FP16 elements with an E8M0 scale, multiplied in TF32; compute capability 8.0 and later). Their decisions stay those of FP16", 2, &params->mx_format_hp_name},
-        {"mx_ladder", "MX formats below --mx_format, separated by commas (mxfp6_e2m3,mxfp4): a GEMM of the low tier runs in the format with the largest unit roundoff its norm allows, by the rule that sends it to the low tier. Needs --mx_format run natively", 2, &params->mx_ladder_name},
+        {"mx_ladder", "MX formats below --mx_format, separated by commas (mxfp6_e3m2,mxfp4 or nvfp4): a GEMM of the low tier runs in the format with the largest unit roundoff its norm allows, by the rule that sends it to the low tier. Needs --mx_format run natively", 2, &params->mx_ladder_name},
         {"mx_format_sp", "Experiment: the same for the GEMMs of the FP32 tier, whose accuracy becomes that of the format. Their decisions stay those of FP32", 2, &params->mx_format_sp_name},
         {"mx_lp_eps", "Experiment: unit roundoff the decisions use for the FP8 tier, instead of that of --mx_format. 0.0625 keeps the decisions of FP8 E4M3 whatever the format (default 0: not set)", 1, &params->mx_lp_eps},
         {"mx_emulate", "1: run the GEMMs of the FP8 tier as FP32 GEMMs on operands rounded by value to the format, on any GPU; they are still counted as DENSE_FP8 (default 0)", 0, &params->mx_emulate},
@@ -1175,7 +1175,7 @@ parsec_context_t* hicma_parsec_setup_parsec(int argc, char **argv, hicma_parsec_
         params->mx_format = hicma_mx_format_from_name(params->mx_format_name);
         if( params->mx_format < 0 ) {
             if( 0 == params->rank ) {
-                fprintf(stderr, "--mx_format %s is not none, mxfp8, mxfp6_e2m3, mxfp6_e3m2 or mxfp4\n", params->mx_format_name);
+                fprintf(stderr, "--mx_format %s is not none, mxfp8, mxfp6_e2m3, mxfp6_e3m2, mxfp4 or nvfp4\n", params->mx_format_name);
             }
             exit(1);
         }
@@ -1305,7 +1305,7 @@ parsec_context_t* hicma_parsec_setup_parsec(int argc, char **argv, hicma_parsec_
         if( 0 == params->rank ) {
             fprintf(stderr, "--mx_format %s --mx_backend %s has no native GEMM on these GPUs in this build: it needs "
                     "compute capability 10.0 on every GPU, and a HICMA_PARSEC_MX_CUTLASS build for cutlass and for "
-                    "the formats other than mxfp8. Add --mx_emulate 1 to emulate it\n",
+                    "the formats other than mxfp8 and nvfp4. Add --mx_emulate 1 to emulate it\n",
                     hicma_mx_formats[params->mx_format].name,
                     NULL != params->mx_backend_name ? params->mx_backend_name : "auto");
         }

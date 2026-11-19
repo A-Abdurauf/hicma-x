@@ -311,7 +311,7 @@ int main(int argc, char **argv)
            "  emulation           code * X against hicma_mx_quantize_GPU, the value the emulated GEMM multiplies\n",
            HAVE_CUDA_FP4_FP6 ? "" : " (FP8 only: this toolkit has no cuda_fp4.h and cuda_fp6.h)");
     const uint64_t seed = rng_state;
-    for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+    for( int f = 1; f < HICMA_MX_NVFP4; f++ ) {   /* The formats with blocks of 32; nvfp4: testing_mx_native */
         if( 0 != format && f != format ) continue;
         rng_state = seed;   /* The same row for every format */
         show(stream, f, elem_size, rule);

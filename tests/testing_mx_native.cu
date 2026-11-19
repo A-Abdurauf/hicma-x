@@ -21,6 +21,7 @@
 #include <cuda_fp16.h>
 #include <cublas_v2.h>
 #include <cublasLt.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -114,8 +115,18 @@ static void check_gemm(cublasHandle_t cb, cudaStream_t stream, hicma_mx_gemm_t *
     CUDA_OK(cudaMemcpy(dCe, C0.data(), C0.size() * 4, cudaMemcpyHostToDevice));
 
     /* Emulation */
-    hicma_mx_quantize_GPU(format, a_size, m, k, dA, m, dAq, m, stream);
-    hicma_mx_quantize_GPU(format, b_size, n, k, dB, n, dBq, n, stream);
+    if( HICMA_MX_NVFP4 == format ) {
+        float *tile;
+        CUDA_OK(cudaMalloc((void **)&tile, 4 * sizeof(float)));
+        CUDA_OK(cudaMemset(tile, 0, 4 * sizeof(float)));
+        hicma_nvfp4_quantize_GPU(a_size, m, k, dA, m, dAq, m, tile, stream);
+        hicma_nvfp4_quantize_GPU(b_size, n, k, dB, n, dBq, n, tile + 2, stream);
+        CUDA_OK(cudaStreamSynchronize(stream));
+        cudaFree(tile);
+    } else {
+        hicma_mx_quantize_GPU(format, a_size, m, k, dA, m, dAq, m, stream);
+        hicma_mx_quantize_GPU(format, b_size, n, k, dB, n, dBq, n, stream);
+    }
     const float alpha = -1.0f, beta = 1.0f;
     BLAS_OK(cublasSgemm(cb, CUBLAS_OP_N, CUBLAS_OP_T, m, n, k, &alpha, dAq, m, dBq, n, &beta, dCe, ldc));
 
@@ -278,6 +289,148 @@ static void check_cast16(cudaStream_t stream, int nrows, int ncols, int elem_siz
 
 /* ---- Timing ---- */
 
+/* ---- NVFP4: hicma_nvfp4_encode_GPU and hicma_nvfp4_quantize_GPU against the
+ * same arithmetic on the host (hicma_parsec_mx.h), bit for bit ---- */
+
+template <typename R>
+static unsigned nvfp4_ref_block(const R *a, int nvalid, R inv_tile, unsigned *codes, R *scale_value)
+{
+    R amax = (R)0;
+    for( int j = 0; j < nvalid; j++ ) if( std::fabs(a[j]) > amax ) amax = std::fabs(a[j]);
+    unsigned sc = 0x38u;
+    if( amax > (R)0 ) {
+        R d = amax * inv_tile / (R)6;
+        if( !(d < (R)448) ) d = (R)448;
+        const int e = std::max((int)std::ilogb(d), -6);
+        sc = ((unsigned)(e + 6) << 3) + (unsigned)std::rint(d * std::ldexp((R)1, 3 - e));
+        sc = sc < 1u ? 1u : (sc > 126u ? 126u : sc);
+    }
+    const unsigned sm = sc & 7u, sx = sc >> 3;
+    const R sval = (0u == sx) ? std::ldexp((R)sm, -9) : std::ldexp((R)(8u + sm), (int)sx - 10);
+    *scale_value = sval;
+    const R r = inv_tile / sval;
+    for( int j = 0; j < HICMA_NVFP4_BLOCK; j++ ) {
+        unsigned code = 0u;
+        if( j < nvalid ) {
+            const R y = std::fabs(a[j]) * r;
+            if( !(y < (R)6) ) {
+                code = 7u;
+            } else {
+                const int e = (y > (R)0) ? std::max((int)std::ilogb(y), 0) : 0;
+                code = ((unsigned)e << 1) + (unsigned)std::rint(y * std::ldexp((R)1, 1 - e));
+            }
+            if( a[j] < (R)0 ) code |= 8u;
+        }
+        codes[j] = code;
+    }
+    return sc;
+}
+
+static float nvfp4_ref_value(unsigned code)
+{
+    static const float v[8] = { 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f };
+    return (code & 8u) ? -v[code & 7u] : v[code & 7u];
+}
+
+/* Reference of a tile whose entries, in the type of the source, are src (column major) */
+template <typename R>
+static void nvfp4_reference(const std::vector<R> &src, int nrows, int ncols, int ldk,
+        std::vector<uint8_t> &codes, std::vector<uint8_t> &scales, float *tile_scale, std::vector<float> &values)
+{
+    float amax = 0.0f;
+    for( const R &x : src ) amax = std::max(amax, (float)std::fabs(x));
+    int t = 0;
+    if( amax > 0.0f ) t = std::min(100, std::max(-100, (int)std::ilogb(amax) - 10));
+    const float X = std::ldexp(1.0f, t);
+    *tile_scale = X;
+    const R inv_tile = (R)1 / (R)X;
+    const int nblk = ldk / HICMA_NVFP4_BLOCK;
+    for( int i = 0; i < nrows; i++ ) {
+        for( int b = 0; b < nblk; b++ ) {
+            R a[HICMA_NVFP4_BLOCK];
+            const int col0 = b * HICMA_NVFP4_BLOCK;
+            const int nvalid = std::max(0, std::min(HICMA_NVFP4_BLOCK, ncols - col0));
+            for( int j = 0; j < nvalid; j++ ) a[j] = src[(size_t)(col0 + j) * nrows + i];
+            unsigned c[HICMA_NVFP4_BLOCK];
+            R sval;
+            const unsigned sc = nvfp4_ref_block<R>(a, nvalid, inv_tile, c, &sval);
+            scales[ ((size_t)(b / 4) + (size_t)(i / 128) * (nblk / 4)) * 512 + (i % 32) * 16 + ((i % 128) / 32) * 4 + b % 4 ] = (uint8_t)sc;
+            for( int j = 0; j < HICMA_NVFP4_BLOCK; j++ ) {
+                const size_t nib = (size_t)i * ldk + col0 + j;
+                codes[nib / 2] = (uint8_t)((codes[nib / 2] & ~(0xFu << (4 * (nib & 1)))) | (c[j] << (4 * (nib & 1))));
+                if( j < nvalid ) values[(size_t)(col0 + j) * nrows + i] = nvfp4_ref_value(c[j]) * ((float)sval * X);
+            }
+        }
+    }
+}
+
+/* what: 0 the operand of the GEMM tests, 1 zeros, 2 one entry, 3 blocks far
+ * below the largest entry (scales down to the smallest), 4 equal entries */
+static void check_nvfp4(cudaStream_t stream, int nrows, int ncols, int elem_size, int what)
+{
+    std::vector<double> X = operand(nrows, ncols);
+    if( 1 == what ) std::fill(X.begin(), X.end(), 0.0);
+    if( 2 == what ) { std::fill(X.begin(), X.end(), 0.0); X[(size_t)(ncols / 2) * nrows + nrows / 3] = -3.7e-3; }
+    if( 3 == what ) {
+        for( int i = 0; i < nrows; i++ ) for( int j = 0; j < ncols; j++ ) {
+            X[(size_t)j * nrows + i] = (urand() - 0.5) * ldexp(1.0, -((i + j / HICMA_NVFP4_BLOCK) % 24));
+        }
+    }
+    if( 4 == what ) std::fill(X.begin(), X.end(), 0.3);
+    const int ldk = hicma_mx_native_ld(ncols);
+    const size_t cb = (size_t)nrows * ldk / 2, sb = hicma_nvfp4_scale_bytes(nrows, ldk), guard = 64;
+    std::vector<uint8_t> rc(cb + guard, 0xEE), rs(sb, 0xEE);
+    std::fill(rc.begin(), rc.begin() + cb, 0);
+    std::vector<float> rv((size_t)nrows * ncols, 0.0f);
+    float rX = 0.0f;
+    if( 8 == elem_size ) {
+        nvfp4_reference<double>(X, nrows, ncols, ldk, rc, rs, &rX, rv);
+    } else {
+        std::vector<float> f(X.size());
+        for( size_t i = 0; i < X.size(); i++ ) f[i] = (4 == elem_size) ? (float)X[i] : __half2float(__float2half((float)X[i]));
+        nvfp4_reference<float>(f, nrows, ncols, ldk, rc, rs, &rX, rv);
+    }
+
+    void *dS = upload(X, elem_size);
+    uint8_t *dc, *ds;
+    float *dv, *tile;
+    CUDA_OK(cudaMalloc((void **)&dc, cb + guard));
+    CUDA_OK(cudaMalloc((void **)&ds, sb));
+    CUDA_OK(cudaMalloc((void **)&dv, rv.size() * 4));
+    CUDA_OK(cudaMalloc((void **)&tile, 4 * sizeof(float)));
+    CUDA_OK(cudaMemset(dc, 0xEE, cb + guard));
+    CUDA_OK(cudaMemset(ds, 0xEE, sb));
+    CUDA_OK(cudaMemset(tile, 0, 4 * sizeof(float)));
+    hicma_nvfp4_encode_GPU(elem_size, nrows, ncols, dS, nrows, dc, ldk, ds, tile, stream);
+    hicma_nvfp4_quantize_GPU(elem_size, nrows, ncols, dS, nrows, dv, nrows, tile + 2, stream);
+    CUDA_OK(cudaStreamSynchronize(stream));
+    std::vector<uint8_t> gc(cb + guard), gs(sb);
+    std::vector<float> gv(rv.size());
+    float gt[4];
+    CUDA_OK(cudaMemcpy(gc.data(), dc, cb + guard, cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(gs.data(), ds, sb, cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(gv.data(), dv, gv.size() * 4, cudaMemcpyDeviceToHost));
+    CUDA_OK(cudaMemcpy(gt, tile, sizeof(gt), cudaMemcpyDeviceToHost));
+
+    size_t bad_codes = 0, bad_scales = 0, bad_values = 0;
+    for( size_t i = 0; i < gc.size(); i++ ) bad_codes += (gc[i] != rc[i]);
+    for( size_t i = 0; i < gs.size(); i++ ) bad_scales += (gs[i] != rs[i]);
+    for( size_t i = 0; i < gv.size(); i++ ) bad_values += (0 != memcmp(&gv[i], &rv[i], 4));
+    /* How much of the E4M3 range the scales use, and the error of the format */
+    int smin = 255, smax = 0;
+    for( uint8_t c : rs ) if( 0xEE != c ) { smin = std::min<int>(smin, c); smax = std::max<int>(smax, c); }
+    double num = 0.0, den = 0.0;
+    for( size_t i = 0; i < rv.size(); i++ ) { num += (rv[i] - X[i]) * (rv[i] - X[i]); den += X[i] * X[i]; }
+    const bool tile_ok = (gt[1] == rX && gt[3] == rX && 0.0f == gt[0] && 0.0f == gt[2]);
+    const bool ok = (0 == bad_codes && 0 == bad_scales && 0 == bad_values && tile_ok);
+    printf("%-4s nvfp4      encode and values against the host, %4d x %-4d FP%-2d data %d: %zu codes, %zu scales, %zu values differ; "
+           "tile scale %g%s; scale codes %d..%d; ||fl(X)-X||/||X|| = %.3f\n",
+            ok ? "PASS" : "FAIL", nrows, ncols, 8 * elem_size, what, bad_codes, bad_scales, bad_values,
+            (double)rX, tile_ok ? "" : " (differs)", smin, smax, den > 0.0 ? sqrt(num / den) : 0.0);
+    if( !ok ) nb_failed++;
+    cudaFree(dS); cudaFree(dc); cudaFree(ds); cudaFree(dv); cudaFree(tile);
+}
+
 template <class F>
 static double time_ms(cudaStream_t stream, F &&f)
 {
@@ -392,6 +545,18 @@ int main(int argc, char **argv)
 
     /* Native encoding, on any GPU */
     for( int f = 1; f < HICMA_MX_NB_FORMATS; f++ ) {
+        if( HICMA_MX_NVFP4 == f ) {
+            /* Its scales do not follow the rule */
+            check_nvfp4(stream, 1000, 1000, 8, 0);
+            check_nvfp4(stream, 384, 1024, 4, 0);
+            check_nvfp4(stream, 300, 200, 2, 0);
+            check_nvfp4(stream, 2048, 2048, 4, 3);
+            check_nvfp4(stream, 129, 1000, 8, 3);
+            check_nvfp4(stream, 256, 256, 4, 1);
+            check_nvfp4(stream, 256, 250, 8, 2);
+            check_nvfp4(stream, 100, 40, 4, 4);
+            continue;
+        }
         for( int rule = HICMA_MX_SCALE_OCP; rule <= HICMA_MX_SCALE_NOSAT; rule++ ) {
             if( hicma_mx_elem_bits(f) > 8 ) {
                 check_cast16(stream, 1000, 1000, 8, rule);

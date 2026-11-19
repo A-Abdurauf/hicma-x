@@ -16,7 +16,11 @@
  *   C = alpha * A * B^T + beta * C is the "NT" GEMM: no transposition in the
  *   encode. Other operands are packed (the ldk x m matrix A^T) and enter
  *   transposed. The four combinations give the same bits.
- * - CUTLASS SM100 block-scaled GEMM, every format (HICMA_PARSEC_MX_CUTLASS
+ * - cuBLASLt, NVFP4: E2M1 operands with CUBLASLT_MATMUL_MATRIX_SCALE_VEC16_UE4M3
+ *   scales (hicma_nvfp4_encode_GPU). cuBLASLt takes them packed and
+ *   transposed only ("TN"). The scales of the two tiles, powers of two, go
+ *   into alpha, which is read on the device.
+ * - CUTLASS SM100 block-scaled GEMM, every OCP format (HICMA_PARSEC_MX_CUTLASS
  *   builds). Its output is row major: the column-major m x n tile C is the
  *   row-major n x m matrix C^T = alpha * B * A^T + beta * C^T, so the kernel
  *   is called with the operands swapped.
@@ -75,10 +79,20 @@ struct hicma_mx_gemm_s {
     /* CUTLASS */
     void *cutlass_ws;
     size_t cutlass_wsz;
+    /* NVFP4, on the device: the scales of the tiles of A ([1]) and B ([3]),
+     * then alpha times both ([4]) and beta ([5]), which cuBLASLt reads */
+    float *tile;
     /* TF32: the values of the operands, max_rows x max_cols in FP32 */
     float *vals[2];
     cublasHandle_t cb;
 };
+
+/* alpha and beta of an NVFP4 GEMM, on the device */
+__global__ void mx_nvfp4_alpha_kernel( float *tile, float alpha, float beta )
+{
+    tile[4] = alpha * tile[1] * tile[3];
+    tile[5] = beta;
+}
 
 static void mx_lt_plan_destroy( mx_lt_plan *p )
 {
@@ -113,20 +127,25 @@ static mx_lt_plan *mx_lt_plan_get( hicma_mx_gemm_t *plan, int m, int n, int ldk,
     const cublasOperation_t transa = plan->own[0] ? CUBLAS_OP_N : CUBLAS_OP_T;
     const cublasOperation_t transb = plan->own[1] ? CUBLAS_OP_T : CUBLAS_OP_N;
     const int lda = plan->own[0] ? MX_LT_LDR(m) : ldk, ldb = plan->own[1] ? MX_LT_LDR(n) : ldk;
-    const cublasLtMatmulMatrixScale_t mode = CUBLASLT_MATMUL_MATRIX_SCALE_VEC32_UE8M0;
+    const bool nvfp4 = (HICMA_MX_NVFP4 == plan->format);
+    const cublasLtMatmulMatrixScale_t mode = nvfp4 ? CUBLASLT_MATMUL_MATRIX_SCALE_VEC16_UE4M3
+                                                   : CUBLASLT_MATMUL_MATRIX_SCALE_VEC32_UE8M0;
+    const cudaDataType_t elem = nvfp4 ? CUDA_R_4F_E2M1 : CUDA_R_8F_E4M3;
+    const cublasLtPointerMode_t scalars = nvfp4 ? CUBLASLT_POINTER_MODE_DEVICE : CUBLASLT_POINTER_MODE_HOST;
     const void *sa = plan->scales[0], *sb = plan->scales[1];
     cublasLtMatmulPreference_t pref = NULL;
     int nb_algo = 0;
     bool ok = CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescCreate(&p->op, CUBLAS_COMPUTE_32F, CUDA_R_32F)
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_TRANSA, &transa, sizeof(transa))
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_TRANSB, &transb, sizeof(transb))
+        && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_POINTER_MODE, &scalars, sizeof(scalars))
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_A_SCALE_MODE, &mode, sizeof(mode))
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_B_SCALE_MODE, &mode, sizeof(mode))
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_A_SCALE_POINTER, &sa, sizeof(sa))
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_B_SCALE_POINTER, &sb, sizeof(sb))
-        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->A, CUDA_R_8F_E4M3,
+        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->A, elem,
                                         plan->own[0] ? m : ldk, plan->own[0] ? ldk : m, lda)
-        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->B, CUDA_R_8F_E4M3,
+        && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->B, elem,
                                         plan->own[1] ? n : ldk, plan->own[1] ? ldk : n, ldb)
         && CUBLAS_STATUS_SUCCESS == cublasLtMatrixLayoutCreate(&p->C, CUDA_R_32F, m, n, ldc)
         && CUBLAS_STATUS_SUCCESS == cublasLtMatmulPreferenceCreate(&pref)
@@ -137,7 +156,8 @@ static mx_lt_plan *mx_lt_plan_get( hicma_mx_gemm_t *plan, int m, int n, int ldk,
         && nb_algo > 0;
     if( pref ) cublasLtMatmulPreferenceDestroy(pref);
     if( !ok ) {
-        fprintf(stderr, "MX GEMM: cuBLASLt has no block-scaled FP8 algorithm for %d x %d x %d on this device\n", m, n, ldk);
+        fprintf(stderr, "MX GEMM: cuBLASLt has no block-scaled %s algorithm for %d x %d x %d on this device\n",
+                hicma_mx_formats[plan->format].name, m, n, ldk);
         mx_lt_plan_destroy(p);
         plan->nb_plans--;
         return NULL;
@@ -165,8 +185,13 @@ int hicma_mx_gemm_backend( int format, int backend, int cc_major, int cc_minor )
 #else
     const int have_cutlass = 0;
 #endif
-    /* cuBLASLt takes E4M3 with UE8M0 scales, not the 6 and 4-bit elements */
-    const int have_cublaslt = (HICMA_MX_FP8_E4M3 == format);
+    /* cuBLASLt takes E4M3 with UE8M0 scales (MXFP8) and E2M1 with UE4M3
+     * scales (NVFP4), not the 6 and 4-bit elements of the OCP formats.
+     * CUTLASS runs the OCP formats. */
+    const int have_cublaslt = (HICMA_MX_FP8_E4M3 == format || HICMA_MX_NVFP4 == format);
+    if( HICMA_MX_NVFP4 == format ) {
+        return (HICMA_MX_BACKEND_AUTO == backend || HICMA_MX_BACKEND_CUBLASLT == backend) ? HICMA_MX_BACKEND_CUBLASLT : 0;
+    }
     switch( backend ) {
     case HICMA_MX_BACKEND_AUTO:
         return have_cublaslt ? HICMA_MX_BACKEND_CUBLASLT : (have_cutlass ? HICMA_MX_BACKEND_CUTLASS : 0);
@@ -196,6 +221,7 @@ void hicma_mx_gemm_destroy( hicma_mx_gemm_t *plan )
     if( plan->lt ) cublasLtDestroy(plan->lt);
     cudaFree(plan->lt_ws);
     cudaFree(plan->cutlass_ws);
+    cudaFree(plan->tile);
     if( plan->cb ) cublasDestroy(plan->cb);
     for( int w = 0; w < 2; w++ ) {
         cudaFree(plan->codes[w]);
@@ -212,8 +238,10 @@ int hicma_mx_gemm_create( hicma_mx_gemm_t **out, int format, int backend, int ma
         fprintf(stderr, "MX GEMM: format %d or sizes %d x %d are not valid\n", format, max_rows, max_cols);
         return -1;
     }
-    if( HICMA_MX_BACKEND_CUBLASLT == backend && HICMA_MX_FP8_E4M3 != format ) {
-        fprintf(stderr, "MX GEMM: cuBLASLt only runs mxfp8, not %s\n", hicma_mx_formats[format].name);
+    if( (HICMA_MX_BACKEND_CUBLASLT == backend) != (HICMA_MX_FP8_E4M3 == format || HICMA_MX_NVFP4 == format)
+            && (HICMA_MX_BACKEND_CUBLASLT == backend || HICMA_MX_NVFP4 == format) ) {
+        fprintf(stderr, "MX GEMM: cuBLASLt runs mxfp8 and nvfp4, and nvfp4 has no other kernel: not %s with kernel %d\n",
+                hicma_mx_formats[format].name, backend);
         return -1;
     }
 #if !defined(HICMA_PARSEC_MX_CUTLASS)
@@ -251,8 +279,13 @@ int hicma_mx_gemm_create( hicma_mx_gemm_t **out, int format, int backend, int ma
     /* The scales start at zero: the rows past those of an operand are read by
      * the kernels, as scales of codes that are zero or out of the tile */
     const size_t code_bytes = hicma_mx_native_code_bytes(format, MX_LT_LDR(max_rows), plan->max_ldk);
-    const size_t scale_bytes = hicma_mx_native_scale_bytes(max_rows, plan->max_ldk);
+    const size_t scale_bytes = (HICMA_MX_NVFP4 == format) ? hicma_nvfp4_scale_bytes(max_rows, plan->max_ldk)
+                                                          : hicma_mx_native_scale_bytes(max_rows, plan->max_ldk);
     bool ok = true;
+    if( HICMA_MX_NVFP4 == format ) {
+        ok = cudaSuccess == cudaMalloc((void **)&plan->tile, 8 * sizeof(float))
+            && cudaSuccess == cudaMemset(plan->tile, 0, 8 * sizeof(float));
+    }
     for( int w = 0; w < 2 && ok; w++ ) {
         ok = cudaSuccess == cudaMalloc((void **)&plan->codes[w], code_bytes)
             && cudaSuccess == cudaMalloc((void **)&plan->scales[w], scale_bytes)
@@ -285,6 +318,10 @@ int hicma_mx_gemm_set_operand( hicma_mx_gemm_t *plan, int which, int src_elem_si
     }
     if( HICMA_MX_BACKEND_TF32 == plan->backend ) {
         hicma_mx_cast16_GPU( src_elem_size, nrows, ncols, S, lds, plan->vals[which], plan->max_rows, NULL, 0, NULL, stream );
+    } else if( HICMA_MX_NVFP4 == plan->format ) {
+        plan->own[which] = 0;
+        hicma_nvfp4_encode_GPU( src_elem_size, nrows, ncols, S, lds,
+                plan->codes[which], hicma_mx_native_ld(ncols), plan->scales[which], plan->tile + 2 * which, stream );
     } else if( HICMA_MX_BACKEND_CUBLASLT == plan->backend && MX_LT_OWN(nrows) ) {
         hicma_mx_encode_cols_GPU( plan->format, src_elem_size, nrows, ncols, S, lds,
                 plan->codes[which], MX_LT_LDR(nrows), hicma_mx_native_ld(ncols), plan->scales[which], stream );
@@ -326,9 +363,15 @@ int hicma_mx_gemm_run( hicma_mx_gemm_t *plan, float alpha, float beta, float *C,
     if( HICMA_MX_BACKEND_CUBLASLT == plan->backend ) {
         mx_lt_plan *p = mx_lt_plan_get(plan, m, n, ldk, ldc);
         if( NULL == p ) return -1;
+        const void *palpha = &alpha, *pbeta = &beta;
+        if( HICMA_MX_NVFP4 == plan->format ) {
+            mx_nvfp4_alpha_kernel<<<1, 1, 0, stream>>>(plan->tile, alpha, beta);
+            palpha = plan->tile + 4;
+            pbeta = plan->tile + 5;
+        }
         cublasStatus_t status = cublasLtMatmul( plan->lt, p->op,
-                &alpha, plan->codes[0], p->A, plan->codes[1], p->B,
-                &beta, C, p->C, C, p->C,
+                palpha, plan->codes[0], p->A, plan->codes[1], p->B,
+                pbeta, C, p->C, C, p->C,
                 &p->heur.algo, plan->lt_ws, plan->lt_wsz, stream );
         if( CUBLAS_STATUS_SUCCESS != status ) {
             fprintf(stderr, "MX GEMM: cublasLtMatmul failed on %d x %d x %d: cublas status %d\n", m, n, ldk, (int)status);
