@@ -1201,6 +1201,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-6,ONLINE,mxfp6_e3m2_nosat,4.049970e-07,0,yes,0,979,143,18,,0.75830,30.209080,138,k4_40960_2048_1.0e-6_online_mxfp6_e3m2_nosat.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-6,ONLINE,mxfp8,4.055190e-07,0,yes,0,979,139,22,,0.75392,30.384623,148,k4_40960_2048_1.0e-6_online_mxfp8.log,M_h40_n4.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-6,ONLINE,nofp8,4.049370e-07,0,yes,0,979,161,0,,0.76201,30.062149,220,k4_40960_2048_1.0e-6_online_nofp8.log,M_h40_n1.txt
+"st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-6,ONLINE,nvfp4,4.050535e-07,0,yes,0,979,145,16,,0.75666,30.274760,137,k4_40960_2048_1.0e-6_online_nvfp4.log,M_px_n3.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-6,ONLINE,tf32,1.127067e-05,0,yes,0,979,161,0,,0.35989,63.652150,140,k4_40960_2048_1.0e-6_online_tf32.log,M_px_n2.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,fp8,3.504309e-07,0,yes,103,1037,0,0,,0.82892,27.635292,136,k4_40960_2048_1.0e-7_offline_fp8.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,fp8_unscaled,3.504309e-07,0,yes,103,1037,0,0,,0.82963,27.611943,136,k4_40960_2048_1.0e-7_offline_fp8_unscaled.log,M_px_n4.txt
@@ -1208,6 +1209,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,lad_8_6_4_ocp,3.504309e-07,0,yes,103,1037,0,0,mxfp8= 0 mxfp6_e3m2= 0 mxfp4= 0,0.82963,27.611601,124,k4_40960_2048_1.0e-7_offline_lad_8_6_4_ocp.log,M_px_n1b.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,lad_8_nvfp4,3.504309e-07,0,yes,103,1037,0,0,mxfp8= 0 nvfp4= 0,0.86408,26.510874,136,k4_40960_2048_1.0e-7_offline_lad_8_nvfp4.log,M_px_n2.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,mxfp4,3.504309e-07,0,yes,103,1037,0,0,,0.84057,27.252496,141,k4_40960_2048_1.0e-7_offline_mxfp4.log,M_px_n2.txt
+"st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,mxfp6_e2m3,3.504309e-07,0,yes,103,1037,0,0,,0.93755,24.433293,253,k4_40960_2048_1.0e-7_offline_mxfp6_e2m3.log,M_px_x01.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,mxfp6_e3m2,3.504309e-07,0,yes,103,1037,0,0,,0.83059,27.579755,131,k4_40960_2048_1.0e-7_offline_mxfp6_e3m2.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,mxfp8,3.504309e-07,0,yes,103,1037,0,0,,0.82850,27.649424,143,k4_40960_2048_1.0e-7_offline_mxfp8.log,M_px_n1b.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,OFFLINE,mxfp8_nosat,3.504309e-07,0,yes,103,1037,0,0,,0.83544,27.419710,140,k4_40960_2048_1.0e-7_offline_mxfp8_nosat.log,M_px_n2.txt
@@ -1216,6 +1218,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,ONLINE,fp8,3.356076e-07,0,yes,39,1039,52,10,,0.82535,27.754726,140,k4_40960_2048_1.0e-7_online_fp8.log,M_px_n4.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,ONLINE,fp8_unscaled,3.426940e-07,0,yes,39,1039,52,10,,0.82231,27.857497,150,k4_40960_2048_1.0e-7_online_fp8_unscaled.log,M_px_n3.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,ONLINE,lad_8_6_4,3.356180e-07,0,yes,39,1039,52,10,mxfp8= 1 mxfp6_e3m2= 2 mxfp4= 7,0.82917,27.627020,141,k4_40960_2048_1.0e-7_online_lad_8_6_4.log,M_px_n2.txt
+"st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,ONLINE,lad_8_6_4_ocp,3.356227e-07,0,yes,39,1039,52,10,mxfp8= 1 mxfp6_e3m2= 2 mxfp4= 7,0.92642,24.726883,275,k4_40960_2048_1.0e-7_online_lad_8_6_4_ocp.log,M_px_x01.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,ONLINE,mxfp4,3.356128e-07,0,yes,39,1039,55,7,,0.81567,28.084346,126,k4_40960_2048_1.0e-7_online_mxfp4.log,M_px_n4.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,ONLINE,mxfp4_nosat,3.356100e-07,0,yes,39,1039,55,7,,0.82268,27.845039,136,k4_40960_2048_1.0e-7_online_mxfp4_nosat.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-7,ONLINE,mxfp6_e2m3,3.356091e-07,0,yes,39,1039,52,10,,0.83253,27.515652,138,k4_40960_2048_1.0e-7_online_mxfp6_e2m3.log,M_px_n0.txt
@@ -1242,6 +1245,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-8,ONLINE,lad_8_6_4_ocp,6.697336e-08,0,yes,373,743,22,2,mxfp8= 1 mxfp6_e3m2= 0 mxfp4= 1,1.15081,19.905501,279,k4_40960_2048_1.0e-8_online_lad_8_6_4_ocp.log,M_px_x01.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-8,ONLINE,lad_8_nvfp4,6.697019e-08,0,yes,373,743,22,2,mxfp8= 1 nvfp4= 1,1.01197,22.636645,139,k4_40960_2048_1.0e-8_online_lad_8_nvfp4.log,M_px_n2.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-8,ONLINE,mxfp4,6.697344e-08,0,yes,373,743,23,1,,1.00436,22.808160,145,k4_40960_2048_1.0e-8_online_mxfp4.log,M_px_n2.txt
+"st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-8,ONLINE,mxfp6_e2m3,6.697023e-08,0,yes,373,743,22,2,,0.98572,23.239352,217,k4_40960_2048_1.0e-8_online_mxfp6_e2m3.log,M_px_x01.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-8,ONLINE,mxfp6_e3m2,6.697050e-08,0,yes,373,743,23,1,,0.99264,23.077339,135,k4_40960_2048_1.0e-8_online_mxfp6_e3m2.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-8,ONLINE,mxfp8,6.697132e-08,0,yes,373,743,22,2,,1.03473,22.138677,141,k4_40960_2048_1.0e-8_online_mxfp8.log,M_px_n1b.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-8,ONLINE,mxfp8_nosat,6.697074e-08,0,yes,373,743,22,2,,0.99695,22.977552,144,k4_40960_2048_1.0e-8_online_mxfp8_nosat.log,M_px_n2.txt
@@ -1250,6 +1254,8 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,fp8,1.824166e-09,0,yes,1111,29,0,0,,1.20194,19.058804,137,k4_40960_2048_1.0e-9_offline_fp8.log,M_px_n2.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,fp8_unscaled,1.824166e-09,0,yes,1111,29,0,0,,1.19784,19.124060,136,k4_40960_2048_1.0e-9_offline_fp8_unscaled.log,M_px_n1b.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,lad_8_6_4_ocp,1.824166e-09,0,yes,1111,29,0,0,mxfp8= 0 mxfp6_e3m2= 0 mxfp4= 0,1.20062,19.079790,133,k4_40960_2048_1.0e-9_offline_lad_8_6_4_ocp.log,M_px_n2.txt
+"st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,mxfp4,1.824166e-09,0,yes,1111,29,0,0,,1.25932,18.190297,226,k4_40960_2048_1.0e-9_offline_mxfp4.log,M_px_x01.txt
+"st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,mxfp6_e2m3,1.824166e-09,0,yes,1111,29,0,0,,1.19768,19.126481,197,k4_40960_2048_1.0e-9_offline_mxfp6_e2m3.log,M_px_x01.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,mxfp6_e2m3_nosat,1.824166e-09,0,yes,1111,29,0,0,,1.22086,18.763351,135,k4_40960_2048_1.0e-9_offline_mxfp6_e2m3_nosat.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,mxfp6_e3m2,1.824166e-09,0,yes,1111,29,0,0,,1.19262,19.207714,136,k4_40960_2048_1.0e-9_offline_mxfp6_e3m2.log,M_px_x16.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,mxfp6_e3m2_nosat,1.824166e-09,0,yes,1111,29,0,0,,1.21073,18.920419,142,k4_40960_2048_1.0e-9_offline_mxfp6_e3m2_nosat.log,M_px_n2.txt
@@ -1258,6 +1264,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,OFFLINE,nvfp4,1.824166e-09,0,yes,1111,29,0,0,,1.20400,19.026056,133,k4_40960_2048_1.0e-9_offline_nvfp4.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,ONLINE,fp8,6.206600e-09,0,yes,766,361,13,0,,1.15485,19.835849,140,k4_40960_2048_1.0e-9_online_fp8.log,M_px_n1b.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,ONLINE,fp8_unscaled,6.206600e-09,0,yes,766,361,13,0,,1.14872,19.941771,142,k4_40960_2048_1.0e-9_online_fp8_unscaled.log,M_px_n0.txt
+"st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,ONLINE,lad_8_6_4_ocp,6.206600e-09,0,yes,766,361,13,0,mxfp8= 0 mxfp6_e3m2= 0 mxfp4= 0,1.14614,19.986610,199,k4_40960_2048_1.0e-9_online_lad_8_6_4_ocp.log,M_px_x01.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,ONLINE,lad_8_nvfp4,6.206600e-09,0,yes,766,361,13,0,mxfp8= 0 nvfp4= 0,1.13321,20.214675,126,k4_40960_2048_1.0e-9_online_lad_8_nvfp4.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,ONLINE,mxfp4,6.206600e-09,0,yes,766,361,13,0,,1.14470,20.011841,133,k4_40960_2048_1.0e-9_online_mxfp4.log,M_px_n0.txt
 "st-3d-exp = matern-3d (1, 0.1, 0.5)",4,40960,2048,1.0e-9,ONLINE,mxfp6_e2m3,6.206600e-09,0,yes,766,361,13,0,,1.13844,20.121754,227,k4_40960_2048_1.0e-9_online_mxfp6_e2m3.log,M_px_x01.txt
@@ -2415,6 +2422,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,OFFLINE,fp8,2.286497e-08,0,yes,698,442,0,0,,1.04144,21.995930,144,k8_40960_2048_1.0e-8_offline_fp8.log,M_px_n3b.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,OFFLINE,fp8_unscaled,2.286497e-08,0,yes,698,442,0,0,,1.03521,22.128373,163,k8_40960_2048_1.0e-8_offline_fp8_unscaled.log,M_px_n2.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,OFFLINE,lad_8_6_4_ocp,2.286497e-08,0,yes,698,442,0,0,mxfp8= 0 mxfp6_e3m2= 0 mxfp4= 0,1.04427,21.936595,145,k8_40960_2048_1.0e-8_offline_lad_8_6_4_ocp.log,M_px_n0.txt
+"matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,OFFLINE,mxfp4,2.286497e-08,0,yes,698,442,0,0,,1.03457,22.142055,131,k8_40960_2048_1.0e-8_offline_mxfp4.log,M_px_n1b.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,OFFLINE,mxfp4_nosat,2.286497e-08,0,yes,698,442,0,0,,1.05066,21.802967,143,k8_40960_2048_1.0e-8_offline_mxfp4_nosat.log,M_px_n2.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,OFFLINE,mxfp6_e2m3,2.286497e-08,0,yes,698,442,0,0,,1.03721,22.085742,151,k8_40960_2048_1.0e-8_offline_mxfp6_e2m3.log,M_px_n2.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,OFFLINE,mxfp6_e3m2,2.286497e-08,0,yes,698,442,0,0,,1.03348,22.165409,130,k8_40960_2048_1.0e-8_offline_mxfp6_e3m2.log,M_px_n4.txt
@@ -2426,6 +2434,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,ONLINE,fp8,7.486876e-08,0,yes,154,921,65,0,,0.88726,25.818206,145,k8_40960_2048_1.0e-8_online_fp8.log,M_px_n2.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,ONLINE,fp8_unscaled,7.486876e-08,0,yes,154,921,65,0,,0.89204,25.679774,143,k8_40960_2048_1.0e-8_online_fp8_unscaled.log,M_px_n1b.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,ONLINE,lad_8_6_4_ocp,7.486876e-08,0,yes,154,921,65,0,mxfp8= 0 mxfp6_e3m2= 0 mxfp4= 0,0.88507,25.882233,152,k8_40960_2048_1.0e-8_online_lad_8_6_4_ocp.log,M_px_n2.txt
+"matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,ONLINE,mxfp4,7.486876e-08,0,yes,154,921,65,0,,0.88751,25.810875,218,k8_40960_2048_1.0e-8_online_mxfp4.log,M_px_x01.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,ONLINE,mxfp6_e2m3,7.486876e-08,0,yes,154,921,65,0,,0.88247,25.958489,134,k8_40960_2048_1.0e-8_online_mxfp6_e2m3.log,M_px_n4.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,ONLINE,mxfp6_e2m3_nosat,7.486876e-08,0,yes,154,921,65,0,,0.88906,25.766022,141,k8_40960_2048_1.0e-8_online_mxfp6_e2m3_nosat.log,M_px_n0.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-8,ONLINE,mxfp6_e3m2,7.486876e-08,0,yes,154,921,65,0,,0.88571,25.863589,146,k8_40960_2048_1.0e-8_online_mxfp6_e3m2.log,M_px_x16.txt
@@ -2436,6 +2445,7 @@ st-3d-sqexp,3,102400,1024,1.0e-4,ONLINE,nofp8,1.862450e-07,0,yes,0,161700,0,0,,8
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-9,OFFLINE,fp8,1.061898e-09,0,yes,1067,73,0,0,,1.18850,19.274317,144,k8_40960_2048_1.0e-9_offline_fp8.log,M_px_n4.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-9,OFFLINE,fp8_unscaled,1.061898e-09,0,yes,1067,73,0,0,,1.18506,19.330300,128,k8_40960_2048_1.0e-9_offline_fp8_unscaled.log,M_px_n3.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-9,OFFLINE,lad_8_6_4,1.061898e-09,0,yes,1067,73,0,0,mxfp8= 0 mxfp6_e3m2= 0 mxfp4= 0,1.17864,19.435587,144,k8_40960_2048_1.0e-9_offline_lad_8_6_4.log,M_px_n2.txt
+"matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-9,OFFLINE,lad_8_6_4_ocp,1.061898e-09,0,yes,1067,73,0,0,mxfp8= 0 mxfp6_e3m2= 0 mxfp4= 0,1.21168,18.905557,226,k8_40960_2048_1.0e-9_offline_lad_8_6_4_ocp.log,M_px_x01.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-9,OFFLINE,mxfp4,1.061898e-09,0,yes,1067,73,0,0,,1.17445,19.504863,132,k8_40960_2048_1.0e-9_offline_mxfp4.log,M_px_n4.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-9,OFFLINE,mxfp4_nosat,1.061898e-09,0,yes,1067,73,0,0,,1.18257,19.370983,139,k8_40960_2048_1.0e-9_offline_mxfp4_nosat.log,M_px_n0.txt
 "matern-2d (1, 0.1, 0.5)",8,40960,2048,1.0e-9,OFFLINE,mxfp6_e2m3,1.061898e-09,0,yes,1067,73,0,0,,1.18509,19.329698,142,k8_40960_2048_1.0e-9_offline_mxfp6_e2m3.log,M_px_n0.txt
