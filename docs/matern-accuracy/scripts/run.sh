@@ -16,6 +16,8 @@ BUILD=${BUILD:-$HOME/hicma-x-mx/build}
 prob=$1; acc=$2; mode=$3; tag=$4; shift 4
 # Variants switched off for now (one regular expression per line in matern/skip_tags): leave without running and without a summary line.
 [ -s $HOME/mx-runs/matern/skip_tags ] && echo "$tag" | grep -qE -f $HOME/mx-runs/matern/skip_tags && exit 0
+# Runs of this node handed to another one (exact names, one per line, in matern/skip_names.<this host>): leave them to that node.
+[ -s $HOME/mx-runs/matern/skip_names.$(hostname -s) ] && grep -qxF "${prob}_${acc}_${mode}_${tag}" $HOME/mx-runs/matern/skip_names.$(hostname -s) && exit 0
 case $prob in
   3d16k)  P="--N 16384 --NB 1024 --kind_of_problem 3";  defcheck=1 ;;
   2d40k)  P="--N 40960 --NB 2048 --kind_of_problem 2";  defcheck=1 ;;
