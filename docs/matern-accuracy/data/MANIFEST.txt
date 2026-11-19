@@ -1,0 +1,51 @@
+Matern / paper campaign, state at 2026-11-19 12:30
+runs with a result: 2617 (results_all.csv); positive definiteness lost in 74
+runs listed without a result: 763 (remaining.list) by list: {'remaining.list': 763}
+results whose log file is missing: 0
+  matern-2d (1, 0.1, 0.5)                N= 16384 NB= 512: 80 runs
+  matern-2d (1, 0.1, 0.5)                N= 16384 NB=1024: 80 runs
+  matern-2d (1, 0.1, 0.5)                N= 16384 NB=2048: 80 runs
+  matern-2d (1, 0.1, 0.5)                N= 24576 NB= 512: 40 runs
+  matern-2d (1, 0.1, 0.5)                N= 24576 NB=1024: 40 runs
+  matern-2d (1, 0.1, 0.5)                N= 24576 NB=2048: 40 runs
+  matern-2d (1, 0.1, 0.5)                N= 32768 NB= 512: 80 runs
+  matern-2d (1, 0.1, 0.5)                N= 32768 NB=1024: 80 runs
+  matern-2d (1, 0.1, 0.5)                N= 32768 NB=2048: 80 runs
+  matern-2d (1, 0.1, 0.5)                N= 40960 NB= 512: 40 runs
+  matern-2d (1, 0.1, 0.5)                N= 40960 NB=1024: 40 runs
+  matern-2d (1, 0.1, 0.5)                N= 40960 NB=2048: 145 runs
+  matern-2d (1, 0.1, 0.5)                N= 49152 NB= 512: 39 runs
+  matern-2d (1, 0.1, 0.5)                N= 49152 NB=1024: 40 runs
+  matern-2d (1, 0.1, 0.5)                N= 49152 NB=2048: 40 runs
+  matern-2d (1, 0.1, 0.5)                N= 57344 NB= 512: 32 runs
+  matern-2d (1, 0.1, 0.5)                N= 57344 NB=1024: 32 runs
+  matern-2d (1, 0.1, 0.5)                N= 57344 NB=2048: 32 runs
+  matern-2d (1, 0.1, 0.5)                N=143360 NB=2048: 80 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 16384 NB= 512: 80 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 16384 NB=1024: 80 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 16384 NB=2048: 80 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 24576 NB= 512: 40 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 24576 NB=1024: 40 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 24576 NB=2048: 40 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 32768 NB= 512: 80 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 32768 NB=1024: 80 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 32768 NB=2048: 80 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 40960 NB= 512: 40 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 40960 NB=1024: 40 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 40960 NB=2048: 138 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 49152 NB= 512: 39 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 49152 NB=1024: 40 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 49152 NB=2048: 40 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 57344 NB= 512: 28 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 57344 NB=1024: 32 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N= 57344 NB=2048: 32 runs
+  st-3d-exp = matern-3d (1, 0.1, 0.5)    N=143360 NB=2048: 80 runs
+  st-3d-sqexp                            N=  8192 NB=1024: 48 runs
+  st-3d-sqexp                            N= 16384 NB=1024: 48 runs
+  st-3d-sqexp                            N= 24576 NB=1024: 48 runs
+  st-3d-sqexp                            N= 32768 NB=1024: 48 runs
+  st-3d-sqexp                            N= 40960 NB=1024: 48 runs
+  st-3d-sqexp                            N= 49152 NB=1024: 48 runs
+  st-3d-sqexp                            N= 57344 NB=1024: 48 runs
+  st-3d-sqexp                            N= 65536 NB=1024: 48 runs
+  st-3d-sqexp                            N=102400 NB=1024: 4 runs
