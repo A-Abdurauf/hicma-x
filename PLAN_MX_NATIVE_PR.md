@@ -335,8 +335,9 @@ cases at N = 143360 (`info` and GEMM counts identical, Tflop/s within -0.9 %
 to +1.6 %). At N = 40960 it reproduces 46 of 46 (40 in 3D, 6 in 2D), with the
 residual identical to every printed digit in the 45 that have one recorded.
 The build with the second round of casts and the compile-time MX encode gives
-the same residual at N = 40960 in 24 of 24 runs (FP16 only, MXFP8 with both
-scale rules, TF32; 1e-2, 1e-4, 1e-6; both decision modes). Upstream `main` from a fresh clone, same flags, no MX option: the
+the same residual at N = 40960 in the 22 of 22 runs that have an earlier run
+of the same options (FP16 only, MXFP8 with both scale rules, TF32; 1e-2, 1e-4,
+1e-6; both decision modes). Upstream `main` from a fresh clone, same flags, no MX option: the
 residuals at N = 40960 are identical to those of the branch to every printed
 digit in 12 of 12 pairs, `info` and GEMM counts in 13 of 13 completed pairs at
 N = 143360. Upstream crashed at start-up in 4 of 30 attempts (the warm-up race
