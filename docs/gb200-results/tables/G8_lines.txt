@@ -1,0 +1,54 @@
+# stage1 (two nodes, residuals at N = 40,960 and TCP against UCX at N = 143,360)
+k8_40960_2048_1.0e-4_online_n2tcp_no         residual=1.820327e-06 info=0      DP/SP/HP/low=0/134/1006/0           potrf_s=1.17468   Tflops=19.501161  CORRECT  -                            wall_s=143     -
+k8_40960_2048_1.0e-4_online_n2ucx_no         residual=1.820327e-06 info=0      DP/SP/HP/low=0/134/1006/0           potrf_s=0.23305   Tflops=98.298716  CORRECT  -                            wall_s=136     -
+k8_40960_2048_1.0e-4_online_n2ucx_mxfp8      residual=3.225229e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.24429   Tflops=93.773025  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=141     -
+k8_40960_2048_1.0e-4_offline_n2ucx_mxfp8     residual=6.953769e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.24305   Tflops=94.254044  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=137     -
+k8_143360_2048_1.0e-4_online_n2tcp_no        residual=0.000000e+00 info=0      DP/SP/HP/low=0/2273/52467/0         potrf_s=13.25415  Tflops=74.099624  -        -                            wall_s=33      -
+k8_143360_2048_1.0e-4_online_n2ucx_no        residual=0.000000e+00 info=0      DP/SP/HP/low=0/2273/52467/0         potrf_s=1.42757   Tflops=687.977288 -        -                            wall_s=22      -
+k8_143360_2048_1.0e-4_online_n1_no           residual=0.000000e+00 info=0      DP/SP/HP/low=0/2273/52467/0         potrf_s=1.63371   Tflops=601.166094 -        -                            wall_s=28      -
+# stage2 (PR head d25bfc3 + PaRSEC patch; 8 GPUs on two nodes and one-node controls)
+k8_286720_2048_1.0e-4_online_g4_n1_no_r1     residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=10.94221  Tflops=718.042289 -        -                            wall_s=80      -
+k8_286720_2048_1.0e-4_online_g8_n2_no_r1     residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=6.74825   Tflops=1164.298668 -        -                            wall_s=49      -
+k8_286720_2048_1.0e-4_online_g8_n2_mxfp8_r1  residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/108355/330362   potrf_s=6.89137   Tflops=1140.118310 -        DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=49      -
+k8_286720_2048_1.0e-4_online_g8_n2_nvfp4     residual=0.000000e+00 info=0      DP/SP/HP/low=0/8864/163303/275413   potrf_s=6.99967   Tflops=1122.478663 -        DENSE_FP8 GEMMs: format= nvfp4:cublasLtMatmul wall_s=49      -
+k8_286720_2048_1.0e-4_online_g8_n2_fp8tile   residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/108355/330362   potrf_s=7.30241   Tflops=1075.944106 -        DENSE_FP8 GEMMs: format= fp8_e4m3_tile_scaled:cublasLtMatmul wall_s=49      -
+k8_286720_2048_1.0e-4_online_g8_n2_no_r2     residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=6.73514   Tflops=1166.564973 -        -                            wall_s=49      -
+k8_286720_2048_1.0e-4_online_g8_n2_mxfp8_r2  residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/108355/330362   potrf_s=6.57188   Tflops=1195.547053 -        DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=49      -
+k8_286720_2048_1.0e-4_online_g4_n1_mxfp8     residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/108355/330362   potrf_s=10.30874  Tflops=762.165839 -        DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=79      -
+k8_286720_2048_1.0e-4_offline_g4_n1_no_r1    residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/229334/0      potrf_s=18.82332  Tflops=417.406242 -        -                            wall_s=85      -
+k8_286720_2048_1.0e-4_offline_g8_n2_no_r1    residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/229334/0      potrf_s=9.70148   Tflops=809.874946 -        -                            wall_s=49      -
+k8_286720_2048_1.0e-4_offline_g8_n2_mxfp8    residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/216011/13323  potrf_s=9.67741   Tflops=811.887902 -        DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=49      -
+k8_286720_2048_1.0e-4_offline_g8_n2_no_r2    residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/229334/0      potrf_s=9.68384   Tflops=811.349481 -        -                            wall_s=49      -
+k8_286720_2048_1.0e-4_online_g4_n2x2_no      residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=9.83256   Tflops=799.077670 -        -                            wall_s=50      -
+k8_286720_2048_1.0e-4_online_g4_n1_no_r2     residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=10.61509  Tflops=740.169904 -        -                            wall_s=79      -
+# stage3 (upstream main 6e987e3 + the same PaRSEC patch)
+k8_286720_2048_1.0e-4_online_g4_n1_mainno    residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=10.03396  Tflops=783.038223 -        -                            wall_s=79      -
+k8_286720_2048_1.0e-4_online_g8_n2_mainno_r1 residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=6.86688   Tflops=1144.185558 -        -                            wall_s=49      -
+k8_286720_2048_1.0e-4_online_g8_n2_mainfp8   residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/108355/330362   potrf_s=7.59305   Tflops=1034.758382 -        -                            wall_s=50      -
+k8_286720_2048_1.0e-4_online_g8_n2_mainno_r2 residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=6.80706   Tflops=1154.245570 -        -                            wall_s=49      -
+k8_286720_2048_1.0e-4_offline_g4_n1_mainno   residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/229334/0      potrf_s=19.95667  Tflops=393.701374 -        -                            wall_s=87      -
+k8_286720_2048_1.0e-4_offline_g8_n2_mainno_r1 residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/229334/0      potrf_s=10.22106  Tflops=768.705026 -        -                            wall_s=50      -
+k8_286720_2048_1.0e-4_offline_g8_n2_mainfp8  residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/216011/13323  potrf_s=10.33450  Tflops=760.266561 -        -                            wall_s=50      -
+k8_286720_2048_1.0e-4_offline_g8_n2_mainno_r2 residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/229334/0      potrf_s=10.25414  Tflops=766.224128 -        -                            wall_s=49      -
+k8_286720_2048_1.0e-4_online_g8_n2_no_r3     residual=0.000000e+00 info=0      DP/SP/HP/low=0/8863/438717/0        potrf_s=6.56011   Tflops=1197.689212 -        -                            wall_s=48      -
+k8_286720_2048_1.0e-4_offline_g8_n2_no_r3    residual=0.000000e+00 info=0      DP/SP/HP/low=0/218246/229334/0      potrf_s=9.68075   Tflops=811.608448 -        -                            wall_s=49      -
+# stage4 (two nodes, residuals at N = 57,344)
+k8_57344_2048_1.0e-4_online_g8_n2_mxfp8      residual=3.701560e-06 info=0      DP/SP/HP/low=0/299/1673/1304        potrf_s=0.36053   Tflops=174.351617 CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=265     -
+k8_57344_2048_1.0e-4_offline_g8_n2_mxfp8     residual=8.469447e-07 info=0      DP/SP/HP/low=0/1716/1543/17         potrf_s=0.31975   Tflops=196.591080 CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=255     -
+k8_57344_2048_1.0e-4_online_g8_n2_no         residual=2.045351e-06 info=0      DP/SP/HP/low=0/299/2977/0           potrf_s=0.33438   Tflops=187.987668 CORRECT  -                            wall_s=266     -
+k8_57344_2048_1.0e-4_offline_g8_n2_no        residual=8.369264e-07 info=0      DP/SP/HP/low=0/1716/1560/0          potrf_s=0.33792   Tflops=186.019821 CORRECT  -                            wall_s=257     -
+k8_57344_2048_1.0e-4_online_g8_n2_nvfp4      residual=3.988245e-06 info=0      DP/SP/HP/low=0/299/2084/893         potrf_s=0.35171   Tflops=178.720933 CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtMatmul wall_s=260     -
+# gb200-016, one node: two ranks with 2 GPUs each (np2local) against one rank (np1local), N = 32,768 tile 1024; one-rank references at N = 57,344
+k8_57344_2048_1.0e-4_online_n1local_no       residual=2.045351e-06 info=0      DP/SP/HP/low=0/299/2977/0           potrf_s=0.34826   Tflops=180.492506 CORRECT  -                            wall_s=277     -
+k8_57344_2048_1.0e-4_offline_n1local_no      residual=8.369264e-07 info=0      DP/SP/HP/low=0/1716/1560/0          potrf_s=0.50162   Tflops=125.311620 CORRECT  -                            wall_s=267     -
+k8_57344_2048_1.0e-4_online_n1local_nvfp4    residual=3.988245e-06 info=0      DP/SP/HP/low=0/299/2084/893         potrf_s=0.36735   Tflops=171.112186 CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtMatmul wall_s=275     -
+k8_32768_1024_1.0e-4_offline_np1local_no     residual=6.703532e-07 info=0      DP/SP/HP/low=0/2456/2504/0          potrf_s=0.24679   Tflops=47.525978  CORRECT  -                            wall_s=57      -
+k8_32768_1024_1.0e-4_online_np2local_no      residual=2.476852e-06 info=0      DP/SP/HP/low=0/359/4601/0           potrf_s=0.34540   Tflops=33.957536  CORRECT  -                            wall_s=91      -
+k8_32768_1024_1.0e-4_online_np1local_no      residual=2.476852e-06 info=0      DP/SP/HP/low=0/359/4601/0           potrf_s=0.28243   Tflops=41.529156  CORRECT  -                            wall_s=60      -
+k8_32768_1024_1.0e-4_offline_np2local_mxfp8  residual=6.894257e-07 info=0      DP/SP/HP/low=0/2456/2473/31         potrf_s=0.34037   Tflops=34.459365  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=90      -
+k8_32768_1024_1.0e-4_online_np2local_mxfp8   residual=4.987568e-06 info=0      DP/SP/HP/low=0/359/2370/2231        potrf_s=0.35045   Tflops=34.050402  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=93      -
+k8_32768_1024_1.0e-4_online_np1local_mxfp8   residual=4.987568e-06 info=0      DP/SP/HP/low=0/359/2370/2231        potrf_s=0.33525   Tflops=34.986174  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=60      -
+k8_32768_1024_1.0e-4_online_np2local_main_no residual=2.476852e-06 info=0      DP/SP/HP/low=0/359/4601/0           potrf_s=0.35357   Tflops=33.744172  CORRECT  -                            wall_s=93      -
+k8_32768_1024_1.0e-4_offline_np2local_main_fp8 residual=6.894589e-07 info=0      DP/SP/HP/low=0/2456/2473/31         potrf_s=0.35147   Tflops=33.950365  CORRECT  -                            wall_s=90      -
+k8_32768_1024_1.0e-4_offline_np1local_main_fp8 residual=6.894589e-07 info=0      DP/SP/HP/low=0/2456/2473/31         potrf_s=0.24896   Tflops=47.111568  CORRECT  -                            wall_s=58      -
+k8_32768_1024_1.0e-4_offline_np2local_no     residual=6.703532e-07 info=0      DP/SP/HP/low=0/2456/2504/0          potrf_s=0.34944   Tflops=34.152833  CORRECT  -                            wall_s=92      -

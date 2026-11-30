@@ -1,0 +1,58 @@
+G8: the PR on 8 GPUs (30 November 2026)
+
+Setup. Two nodes (gb200-001, gb200-002), one MPI rank per node with its 4 GPUs and 144 cores (process grid 2 x 1), launched with
+mpirun inside one Slurm job; one run at a time; the 4-GPU controls are one rank on one node in the same jobs. GPU clock 1965 MHz
+under load. The relative error is not measured at N = 286,720 (the check costs O(N^3) on the CPU): it is compared at N = 32,768 to
+57,344 below.
+
+What had to change to run two ranks with GPUs at all (upstream main fails in the same way):
+  - The Open MPI (4.1.6) and the UCX (1.16 system, 1.18 module) of the cluster have no CUDA support, while PaRSEC is built to send
+    from GPU memory. With PARSEC_MCA_mpi_gpu_aware=0 PaRSEC must send from host memory, but it still handed MPI a GPU pointer:
+    the tasks potrf_dpotrf_send / potrf_dtrsm_send forward a tile on a flow they only read, the output of such a flow stays the GPU
+    copy, and parsec_device_data_copy_pin_value() pins that copy without asking whether the communication engine may read it.
+    Seen with gdb: memcpy in the vader BTL from an address inside the PROT_NONE range CUDA reserves, mpi_gpu_aware = 0 in the process.
+  - Patch (16 lines, scripts/g8/parsec_send_host_mirror.patch, PaRSEC 5cd761f64): when the engine may not read GPU memory, send the
+    host mirror holding the same version. TRSM and POTRF already write their output back to the host, so no transfer is added.
+  - "PR" below is the PR head d25bfc3 with this patch (tree ~/hicma-x-np), "upstream" is main 6e987e3 with the same patch
+    (~/hicma-x-main-np). The patch is in neither the PR nor this branch; it belongs in PaRSEC.
+  - Tiles travel host to host with pml ucx over RoCE (200 GbE, mlx5_2). With TCP the same run is 9 times slower at N = 143,360.
+  - sbatch --export=NONE leaves SLURM_EXPORT_ENV=NONE and the srun that starts the Open MPI daemons then has no PATH: run8.sh sets
+    SLURM_EXPORT_ENV=ALL.
+
+8 GPUs (two nodes, one MPI rank and 4 GPUs each) against 4 GPUs (one node), N = 286,720, 2D Matern (sigma 1, beta 0.1, nu 0.5), tile 2048, accuracy 1e-4, Tflop/s
+mode     variant                  |  4 GPUs, one node |      8 GPUs, two nodes | 8 / 4 | GEMMs DP/SP/HP/low
+online   PR, no low tier          |       718.0/740.2 |   1164.3/1166.6/1197.7 |  1.61 | 0/8863/438717/0
+online   PR, MXFP8                |             762.2 |          1140.1/1195.5 |  1.53 | 0/8863/108355/330362
+online   PR, NVFP4                |                 - |                 1122.5 |     - | 0/8864/163303/275413
+online   PR, FP8 per tile         |                 - |                 1075.9 |     - | 0/8863/108355/330362
+online   upstream, no low tier    |             783.0 |          1144.2/1154.2 |  1.47 | 0/8863/438717/0
+online   upstream, FP8 per tile   |                 - |                 1034.8 |     - | 0/8863/108355/330362
+offline  PR, no low tier          |             417.4 |      809.9/811.3/811.6 |  1.94 | 0/218246/229334/0
+offline  PR, MXFP8                |                 - |                  811.9 |     - | 0/218246/216011/13323
+offline  upstream, no low tier    |             393.7 |            768.7/766.2 |  1.95 | 0/218246/229334/0
+offline  upstream, FP8 per tile   |                 - |                  760.3 |     - | 0/218246/216011/13323
+
+PR against upstream on 8 GPUs (means)
+online   no low tier: 1176.2 / 1149.2 = 1.02   PR MXFP8 / upstream FP8 per tile: 1167.8 / 1034.8 = 1.13
+offline  no low tier: 810.9 / 767.5 = 1.06   PR MXFP8 / upstream FP8 per tile: 811.9 / 760.3 = 1.07
+
+4 GPUs as 2 + 2 on two nodes, ONLINE, PR no low tier: 799.1 (one node: 718.0/740.2)
+
+Network between the two nodes, N = 143,360, ONLINE, no low tier
+  TCP (ob1, eth1): 74.1   UCX (RoCE on mlx5_2): 688.0   one node, 4 GPUs: 601.2
+
+Relative error ||A - LL^T|| / ||A|| with --check: two ranks against one rank, same options (all runs CORRECT)
+case                                           |    two ranks |     one rank | where the one-rank value is from
+N = 40,960 tile 2048, ONLINE, no low tier      | 1.820327e-06 | 1.820327e-06 | PR15/CAST tables (one GPU)
+N = 40,960 tile 2048, ONLINE, MXFP8            | 3.225229e-06 | 3.225229e-06 | PR15 tables (one GPU)
+N = 40,960 tile 2048, OFFLINE, MXFP8           | 6.953769e-07 | 6.953769e-07 | PR15 tables (one GPU)
+N = 57,344 tile 2048, ONLINE, MXFP8            | 3.701560e-06 | 3.701560e-06 | PR15_B10 (one GPU)
+N = 57,344 tile 2048, OFFLINE, MXFP8           | 8.469447e-07 | 8.469447e-07 | PR15_B10 (one GPU)
+N = 57,344 tile 2048, ONLINE, no low tier      | 2.045351e-06 | 2.045351e-06 | this batch, gb200-016, 2 GPUs
+N = 57,344 tile 2048, OFFLINE, no low tier     | 8.369264e-07 | 8.369264e-07 | this batch, gb200-016, 2 GPUs
+N = 57,344 tile 2048, ONLINE, NVFP4            | 3.988245e-06 | 3.988245e-06 | this batch, gb200-016, 2 GPUs
+N = 32,768 tile 1024, ONLINE, no low tier      | 2.476852e-06 | 2.476852e-06 | this batch, one node, 2 x 2 GPUs
+N = 32,768 tile 1024, OFFLINE, no low tier     | 6.703532e-07 | 6.703532e-07 | this batch, one node, 2 x 2 GPUs
+N = 32,768 tile 1024, ONLINE, MXFP8            | 4.987568e-06 | 4.987568e-06 | this batch, one node, 2 x 2 GPUs
+N = 32,768 tile 1024, OFFLINE, upstream FP8    | 6.894589e-07 | 6.894589e-07 | this batch, one node, 2 x 2 GPUs
+identical digits in 12 of 12 pairs

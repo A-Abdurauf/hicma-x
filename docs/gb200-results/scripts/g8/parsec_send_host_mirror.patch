@@ -1,0 +1,27 @@
+diff --git a/parsec/mca/device/device_gpu.c b/parsec/mca/device/device_gpu.c
+index 317770197..05062d1be 100644
+--- a/parsec/mca/device/device_gpu.c
++++ b/parsec/mca/device/device_gpu.c
+@@ -2338,6 +2338,22 @@ parsec_data_copy_t *parsec_device_data_copy_pin_value(parsec_data_copy_t *copy)
+     uint32_t wanted = copy->version;
+     int device_memory_readable;
+ 
++#if defined(DISTRIBUTED)
++    /* Experiment (two ranks without a GPU-aware MPI): a copy in accelerator
++     * memory is of no use to a communication engine that was told to stay out
++     * of it. A flow that is only read keeps the accelerator copy as its output
++     * while the host mirror holds the same value: send that one. */
++    if( (NULL != original) && (0 != copy->device_index) &&
++        (0 == (parsec_mpi_allow_gpu_memory_communications & PARSEC_RUNTIME_SEND_GPU_MEMORY)) ) {
++        parsec_data_copy_t *host = original->device_copies[0];
++        if( (NULL != host) && (host != copy) && parsec_device_data_copy_pin_reader(host) ) {
++            if( host->version == wanted ) return host;
++            parsec_device_data_copy_unpin_reader(host);
++        }
++        parsec_warning("No host copy holds version %u of data %p: the communication engine reads accelerator memory",
++                       wanted, original);
++    }
++#endif  /* defined(DISTRIBUTED) */
+     if( parsec_device_data_copy_pin_reader(copy) ) return copy;
+     if( NULL == original ) return NULL;
+ 
