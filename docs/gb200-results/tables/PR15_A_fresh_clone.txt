@@ -1,0 +1,32 @@
+# Fresh-clone check of PR 15 merged into main, gb200-009, batch job, 29 Nov 2026 (scripts/pr15/e2e.sh and e2e2.sh)
+## install script as in d2330ea: the configure fails in a batch job
+== node gb200-009, 22:58:03
+      4 NVIDIA GB200
+1344ae1 Merge d2330ea2e09d1c629e3ce52f6262923c89458b2a into 6e987e3535f5f48ed379a90c9986762622e8ac81
+== install 22:58:05
+install exit=1
+
+
+-- Configuring incomplete, errors occurred!
+## install script with the guard against the job's Slurm variables
+== node gb200-009, 23:01:26, Slurm variables in the job: 51
+1344ae1 Merge d2330ea2e09d1c629e3ce52f6262923c89458b2a into 6e987e3535f5f48ed379a90c9986762622e8ac81
+ 1 file changed, 4 insertions(+)
+== install 23:01:28
+install exit=0
+Before running: export LD_LIBRARY_PATH=/home/aabdurakhmanov/hicma-deps-e2e/openblas/lib:/usr/local/cuda/lib64:$LD_LIBRARY_PATH
+Then: build/tests/testing_mx_quant && build/tests/testing_mx_native
+== tests 23:03:23
+testing_fp8_cast exit=0 ALL PASSED: 0 failed
+testing_mx_quant exit=0 ALL PASSED: 0 failed
+testing_mx_native exit=0 ALL PASSED: 0 failed
+== factorization started directly in the batch job 23:03:25
+direct exit=1 direct launched using "srun" 
+== under mpirun -np 1 23:03:27
+online_mxfp8 exit=0 DENSE_FP8= 143 DENSE_FP8= 6 Factorization is CORRECT format= mxfp8 result_accuracy= 2.669983e-06 
+online_nvfp4 exit=0 DENSE_FP8= 6 DENSE_FP8= 78 Factorization is CORRECT format= nvfp4 result_accuracy= 2.383889e-06 
+online_fp8 exit=0 DENSE_FP8= 143 DENSE_FP8= 6 Factorization is CORRECT format= fp8_e4m3_tile_scaled format= none result_accuracy= 2.670936e-06 
+offline_mxfp8 exit=0 DENSE_FP8= 0 DENSE_FP8= 6 Factorization is CORRECT format= mxfp8 result_accuracy= 1.011352e-06 
+== with the job's variables dropped 23:12:40
+unset exit=0 DENSE_FP8= 143 DENSE_FP8= 6 Factorization is CORRECT format= mxfp8 result_accuracy= 2.669983e-06 
+== done 23:15:01
