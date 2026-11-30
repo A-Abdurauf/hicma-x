@@ -84,3 +84,16 @@ Addendum (30 November, later the same day): the GPU clock dropped from 1965 to 1
   Residuals with the copies on two nodes, N = 57,344 ONLINE: 3.701560e-06 (MXFP8, both copies) and 2.045351e-06 (no low tier, FP16 copy): the PR's digits.
   One GPU, unscaled FP8 (--fp8_scaling 0), 2D Matern N = 143,360, 1200 MHz, gb200-016 (tables/PR15_B15_unscaled_fp8_1200MHz_lines.txt): PR over upstream
   1.05 at 1e-4 OFFLINE, 1.33 at 1e-5 ONLINE, 1.14 at 1e-6 ONLINE (1.58 at 1e-4 ONLINE, where both lose positive definiteness).
+
+Addendum 2 (30 November, about 12:00): gb200-001 and gb200-002 set back to 1965 MHz (applications clock 1965, persistence mode enabled); all runs go there from now on
+  Stage 9, clock logged at 1965 MHz under load on both nodes. Reference N = 286,720 OFFLINE, PR, no low tier: 811.1 (810.9 in the morning).
+  N = 405,504, 2D Matern, 1e-4, 8 GPUs, Tflop/s (factorization time in s):
+    ONLINE   PR, no low tier            1302.8 / 1267.1   (17.1 / 17.5 s)       upstream, no low tier    crashed at start-up (rerun queued)
+    ONLINE   PR, MXFP8                  1358.4 / 1323.8   (16.4 / 16.8 s)       upstream, FP8 per tile   1082.4 (20.5 s)
+    ONLINE   experiment build, no copies, PaRSEC 50 %: no low tier 1315.1, MXFP8 1285.9
+    ONLINE   FP16 copy kept (no low tier)          1361.0 / 1378.1          MXFP8 codes and FP16 copy kept   1337.8 / 1311.4
+    OFFLINE  PR, no low tier 861.3 (25.8 s)   PR, MXFP8 857.9   upstream, no low tier 809.7   MXFP8 with both copies 873.5
+  N = 286,720 ONLINE with copies: FP16 copy 1204.7, MXFP8 with both copies 1198.8 (PR in the morning: 1176.2 and 1167.8).
+  Reading: the FP16 copy adds 4 to 6 % at N = 405,504 (1369.6 against 1285.0 for the PR and 1315.1 for the same build without copies); MXFP8 with
+  both copies does not gain there (1324.6 against 1341.1 for the PR's MXFP8), the 80 GiB of copies per GPU being full; MXFP8 over no low tier in the
+  PR: 1341.1 against 1285.0 (+4 %, two runs each). OFFLINE at the full clock is 861 against 538 at 1200 MHz.
