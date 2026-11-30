@@ -1,8 +1,40 @@
 diff --git a/src/core/hicma_parsec_core.c b/src/core/hicma_parsec_core.c
-index d39712f..0e2f24d 100644
+index d39712f..fe1cfe8 100644
 --- a/src/core/hicma_parsec_core.c
 +++ b/src/core/hicma_parsec_core.c
-@@ -3872,7 +3872,8 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
+@@ -3692,8 +3692,19 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
+             case MASK_TF16_A16_B16_C32_OP32:
+             case MASK_TF16_A16_B16_C16_OP16:
+                 {
++                    /* EXPERIMENT 2: the FP16 copies of A and B kept per tile (HICMA_HP_CACHE=1) */
++                    const void *A_hc = NULL, *B_hc = NULL;
++                    if( !params_tlr->enable_stochastic_rounding ) {
++                        const uint16_t sA = params_tlr->decisions_send[k*descA->lmt+m], sB = params_tlr->decisions_send[k*descA->lmt+n];
++                        if( DENSE_DP == sA || DENSE_SP == sA ) A_hc = hicma_hp_cache_get( (size_t)descA->lmt * descA->lmt, (size_t)k * descA->lmt + m,
++                                DENSE_DP == sA ? 8 : 4, descA->mb, descA->nb, A, descA->mb, cuda_stream->cuda_stream );
++                        if( DENSE_DP == sB || DENSE_SP == sB ) B_hc = hicma_hp_cache_get( (size_t)descA->lmt * descA->lmt, (size_t)k * descA->lmt + n,
++                                DENSE_DP == sB ? 8 : 4, descA->mb, descA->nb, B, descA->mb, cuda_stream->cuda_stream );
++                    }
+                     /* Convert datatype, A */
+-                    if( DENSE_DP == params_tlr->decisions_send[k*descA->lmt+m] ) {
++                    if( NULL != A_hc ) {
++                        A_use = (void *)A_hc;
++                    } else if( DENSE_DP == params_tlr->decisions_send[k*descA->lmt+m] ) {
+                         hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+                         if( params_tlr->enable_stochastic_rounding ) {
+                             double2half_round_GPU( descA->mb, descA->nb, A, descA->mb, A_h, descA->mb, hicma_parsec_sr_seed(m, k), cuda_stream->cuda_stream );
+@@ -3712,7 +3723,9 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
+                     }
+ 
+                     /* Convert datatype, B */
+-                    if( DENSE_DP == params_tlr->decisions_send[k*descA->lmt+n] ) {
++                    if( NULL != B_hc ) {
++                        B_use = (void *)B_hc;
++                    } else if( DENSE_DP == params_tlr->decisions_send[k*descA->lmt+n] ) {
+                         hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+                         if( params_tlr->enable_stochastic_rounding ) {
+                             double2half_round_GPU( descA->mb, descA->nb, B, descA->mb, B_h, descA->mb, hicma_parsec_sr_seed(n, k), cuda_stream->cuda_stream );
+@@ -3872,7 +3885,8 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_gpu( parsec_tiled_matrix_t* des
              const int B_size = (DENSE_DP == B_send) ? (int)sizeof(double) : (DENSE_SP == B_send) ? (int)sizeof(float) : 2;
              hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
              hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
@@ -12,7 +44,36 @@ index d39712f..0e2f24d 100644
                          A, A_size, descA->mb, B, B_size, descA->mb,
                          1.0f, (float *)C, ldam, cuda_stream->cuda_stream ) ) {
                  fprintf(stderr, "Block-scaled GEMM failed: %d %d %d\n", m, n, k);
-@@ -4347,7 +4348,8 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
+@@ -4264,8 +4278,16 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
+ 
+     } else if( DENSE_HP == new_decision ){
+ 
++        /* EXPERIMENT 2: the FP16 copies of A and B kept per tile (HICMA_HP_CACHE=1) */
++        const void *A_hc = NULL, *B_hc = NULL;
++        if( DENSE_DP == Aprecision || DENSE_SP == Aprecision ) A_hc = hicma_hp_cache_get( (size_t)descA->lmt * descA->lmt, (size_t)k * descA->lmt + m,
++                DENSE_DP == Aprecision ? 8 : 4, descA->mb, descA->mb, A, descA->mb, cuda_stream->cuda_stream );
++        if( DENSE_DP == Bprecision || DENSE_SP == Bprecision ) B_hc = hicma_hp_cache_get( (size_t)descA->lmt * descA->lmt, (size_t)k * descA->lmt + n,
++                DENSE_DP == Bprecision ? 8 : 4, descA->mb, descA->mb, B, descA->mb, cuda_stream->cuda_stream );
+         /* Convert datatype, A */
+-        if( DENSE_DP == Aprecision ) {
++        if( NULL != A_hc ) {
++            A_use = (void *)A_hc;
++        } else if( DENSE_DP == Aprecision ) {
+             hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+             double2half_GPU( tempmm, tempnn, A, descA->mb, A_h, descA->mb, cuda_stream->cuda_stream );
+             A_use = A_h;
+@@ -4279,7 +4301,9 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
+         }
+ 
+         /* Convert datatype, B */
+-        if( DENSE_DP == Bprecision ) {
++        if( NULL != B_hc ) {
++            B_use = (void *)B_hc;
++        } else if( DENSE_DP == Bprecision ) {
+             hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
+             double2half_GPU( tempmm, tempnn, B, descA->mb, B_h, descA->mb, cuda_stream->cuda_stream );
+             B_use = B_h;
+@@ -4347,7 +4371,8 @@ void hicma_parsec_core_gemm_denseC_denseA_denseB_runtime_decision_gpu( void *thi
              float *C_lp = C_is_dp ? (float *)C_s : (float *)C;
              hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
              hicma_parsec_count_datatype_conversion(params_tlr, counter_id);
@@ -23,7 +84,7 @@ index d39712f..0e2f24d 100644
                          beta_lp, C_lp, ldam, cuda_stream->cuda_stream ) ) {
                  fprintf(stderr, "Block-scaled GEMM failed: %d %d %d\n", m, n, k);
 diff --git a/src/core/hicma_parsec_gpu.c b/src/core/hicma_parsec_gpu.c
-index 0a58c8e..d94184c 100644
+index 0a58c8e..2137826 100644
 --- a/src/core/hicma_parsec_gpu.c
 +++ b/src/core/hicma_parsec_gpu.c
 @@ -353,6 +353,7 @@ void workspace_memory_free( parsec_potrf_workspace_t *ws)
@@ -34,13 +95,14 @@ index 0a58c8e..d94184c 100644
              hicma_mx_gemm_destroy(ws->gpu_workspace[i].stream_workspace[j].mx_gemm);
              ws->gpu_workspace[i].stream_workspace[j].mx_gemm = NULL;
  #endif
-@@ -600,6 +601,10 @@ void gpu_temporay_buffer_init( hicma_parsec_data_t *data, hicma_parsec_params_t
+@@ -600,6 +601,11 @@ void gpu_temporay_buffer_init( hicma_parsec_data_t *data, hicma_parsec_params_t
          parsec_device_cuda_module_t *cuda_device = (parsec_device_cuda_module_t*)device;
          cudaSetDevice(cuda_device->cuda_index);
          data->ws_gpu->gpu_workspace[i].cuda_device = cuda_device;
 +#if HAVE_FP8
 +        /* EXPERIMENT 2: memory of the encoded tiles of this device, before the factorization */
-+        if( params->mx_native ) hicma_mx_cache_reserve( (size_t)params->NT * params->NT, (size_t)params->NT * (params->NT - 1) / 2, mb, mb );
++        hicma_mx_cache_reserve( (size_t)params->NT * params->NT, (size_t)params->NT * (params->NT - 1) / 2, mb, mb,
++                params->mx_native ? params->mx_format : HICMA_MX_NONE );
 +#endif
  
          /* Traverse all streams */
@@ -173,10 +235,10 @@ index ed749d4..7e46cb4 100644
 +                (const __half *)SA, ldsA, codesA, scalesA, ldrA, (const __half *)SB, ldsB, codesB, scalesB, ldrB, ldk);
 +}
 diff --git a/src/core/hicma_parsec_mx.h b/src/core/hicma_parsec_mx.h
-index 1f9c274..9f16e23 100644
+index 1f9c274..19cc60a 100644
 --- a/src/core/hicma_parsec_mx.h
 +++ b/src/core/hicma_parsec_mx.h
-@@ -284,6 +284,13 @@ int hicma_mx_gemm( hicma_mx_gemm_t *plan, int m, int n, int k, float alpha,
+@@ -284,6 +284,14 @@ int hicma_mx_gemm( hicma_mx_gemm_t *plan, int m, int n, int k, float alpha,
          const void *B, int b_elem_size, int ldb,
          float beta, float *C, int ldc, cudaStream_t stream );
  
@@ -185,16 +247,17 @@ index 1f9c274..9f16e23 100644
 +        const void *A, int a_elem_size, int lda, const void *B, int b_elem_size, int ldb,
 +        float beta, float *C, int ldc, cudaStream_t stream );
 +void hicma_mx_cache_reset( void );
-+void hicma_mx_cache_reserve( size_t ntiles, size_t count, int nrows, int ncols );
++void hicma_mx_cache_reserve( size_t ntiles, size_t count, int nrows, int ncols, int format );
++const void *hicma_hp_cache_get( size_t ntiles, size_t tile, int elem_size, int nrows, int ncols, const void *S, int lds, cudaStream_t stream );
 +
  #endif /* CUDA */
  
  #ifdef __cplusplus
 diff --git a/src/core/hicma_parsec_mx_gemm.cu b/src/core/hicma_parsec_mx_gemm.cu
-index 37c3245..a99f9f5 100644
+index 37c3245..7e19578 100644
 --- a/src/core/hicma_parsec_mx_gemm.cu
 +++ b/src/core/hicma_parsec_mx_gemm.cu
-@@ -296,4 +296,176 @@ int hicma_mx_gemm( hicma_mx_gemm_t *plan, int m, int n, int k, float alpha,
+@@ -296,4 +296,224 @@ int hicma_mx_gemm( hicma_mx_gemm_t *plan, int m, int n, int k, float alpha,
      return hicma_mx_gemm_run(plan, alpha, beta, C, ldc, stream);
  }
  
@@ -225,126 +288,174 @@ index 37c3245..a99f9f5 100644
 +const uint8_t *hicma_mx_gemm_scales( hicma_mx_gemm_t *plan, int which ) { return plan->scales[which]; }
 +
 +
-+/* ---- EXPERIMENT 2: a tile is encoded once per device and its codes and scales are kept (HICMA_MX_CACHE=1) ----
-+ * One table per device, indexed by tile and by the size of the entries it was encoded from. The submit functions of
-+ * a device run on one thread at a time (its manager), so a table needs no lock; the list of tables does.
-+ * The first GEMM that needs a tile encodes it on its stream and records an event; a GEMM of another stream waits
-+ * for that event. Buffers are kept until hicma_mx_cache_reset(). */
++/* ---- EXPERIMENT 2: a tile is cast or encoded once per device and the result is kept ----
++ * HICMA_MX_CACHE=1: the MXFP8 or NVFP4 codes and scales of the low tier. HICMA_HP_CACHE=1: the FP16 copy of the FP16 tier.
++ * One table per device, indexed by tile, by the size of the entries it was cast from and by the kind of the copy. The
++ * submit functions of a device run on one thread at a time (its manager), so a table needs no lock; the list of tables
++ * does. The first GEMM that needs a tile casts it on its stream and records an event; a GEMM of another stream waits
++ * for that event. Memory comes from chunks of 1 GiB reserved before the factorization (hicma_mx_cache_reserve): a
++ * cudaMalloc per tile, or per chunk during the run, costs more than the casts it saves. */
 +} /* extern "C" */
 +#include <mutex>
-+struct mxc_entry { uint8_t *codes, *scales; cudaEvent_t ev; };
-+/* Buffers come from chunks of 1 GiB allocated when needed: a cudaMalloc per tile costs more than its encode */
++extern "C" void float2half_GPU( int nrows, int ncols, const float *F, int ldf, void *H, int ldh, cudaStream_t stream );
++extern "C" void double2half_GPU( int nrows, int ncols, const double *F, int ldf, void *H, int ldh, cudaStream_t stream );
++enum { MXC_MXFP8 = 0, MXC_NVFP4 = 1, MXC_FP16 = 2, MXC_KINDS = 3 };
++struct mxc_entry { uint8_t *codes, *scales; float *x; cudaEvent_t ev; };
 +#define MXC_CHUNK ((size_t)1 << 30)
-+struct mxc_table { int dev; size_t n; mxc_entry *e; size_t bytes; long hits, misses, nomem; uint8_t *chunk[256]; int nchunks, cur; size_t used; };
-+static int mxc_more( mxc_table *tab, size_t limit )
++struct mxc_table { int dev; size_t n; mxc_entry *e; size_t bytes; long hits[MXC_KINDS], misses[MXC_KINDS], nomem; uint8_t *chunk[256]; int nchunks, cur; size_t used; };
++static mxc_table mxc_tabs[16]; static int mxc_ntabs = 0; static std::mutex mxc_mutex;
++static size_t mxc_limit_bytes = (size_t)-1;
++static int mxc_env( const char *name ) { const char *e = getenv(name); return (NULL != e && atoi(e) > 0) ? 1 : 0; }
++static int mxc_more( mxc_table *tab )
 +{
-+    if( tab->nchunks >= 256 || (size_t)(tab->nchunks + 1) * MXC_CHUNK > limit ) return -1;
++    if( tab->nchunks >= 256 || (size_t)(tab->nchunks + 1) * MXC_CHUNK > mxc_limit_bytes ) return -1;
 +    uint8_t *c = NULL;
 +    if( cudaSuccess != cudaMalloc((void **)&c, MXC_CHUNK) ) { cudaGetLastError(); return -1; }
 +    tab->chunk[tab->nchunks++] = c;
 +    return 0;
 +}
-+static uint8_t *mxc_alloc( mxc_table *tab, size_t bytes, size_t limit )
++static uint8_t *mxc_alloc( mxc_table *tab, size_t bytes )
 +{
 +    bytes = (bytes + 255) / 256 * 256;
 +    if( tab->used + bytes > MXC_CHUNK ) { tab->cur++; tab->used = 0; }
-+    if( tab->cur >= tab->nchunks && 0 != mxc_more(tab, limit) ) return NULL;
++    if( tab->cur >= tab->nchunks && 0 != mxc_more(tab) ) return NULL;
 +    uint8_t *q = tab->chunk[tab->cur] + tab->used; tab->used += bytes; tab->bytes += bytes;
 +    return q;
 +}
-+static mxc_table mxc_tabs[16]; static int mxc_ntabs = 0; static std::mutex mxc_mutex;
-+static size_t mxc_limit_bytes = (size_t)-1;
 +static void mxc_stats( void )
 +{
-+    for( int t = 0; t < mxc_ntabs; t++ ) fprintf(stderr, "MX cache, device %d: %ld encodes, %ld reuses, %ld without memory, %.2f GB in %d chunk(s)\n",
-+            mxc_tabs[t].dev, mxc_tabs[t].misses, mxc_tabs[t].hits, mxc_tabs[t].nomem, mxc_tabs[t].bytes / 1073741824.0, mxc_tabs[t].nchunks);
++    static const char *kind[MXC_KINDS] = { "MXFP8", "NVFP4", "FP16" };
++    for( int t = 0; t < mxc_ntabs; t++ ) for( int k = 0; k < MXC_KINDS; k++ ) if( mxc_tabs[t].misses[k] + mxc_tabs[t].hits[k] > 0 )
++        fprintf(stderr, "Tile cache, device %d, %s: %ld casts, %ld reuses; %.2f GB used of %d GiB, %ld requests without memory\n",
++                mxc_tabs[t].dev, kind[k], mxc_tabs[t].misses[k], mxc_tabs[t].hits[k], mxc_tabs[t].bytes / 1073741824.0, mxc_tabs[t].nchunks, mxc_tabs[t].nomem);
++}
++/* The table of the current device */
++static mxc_table *mxc_table_of( size_t ntiles )
++{
++    int dev = 0; cudaGetDevice(&dev);
++    std::lock_guard<std::mutex> g(mxc_mutex);
++    for( int t = 0; t < mxc_ntabs; t++ ) if( mxc_tabs[t].dev == dev ) return &mxc_tabs[t];
++    if( mxc_ntabs >= 16 ) return NULL;
++    const char *lim = getenv("HICMA_MX_CACHE_GB"); if( lim ) mxc_limit_bytes = (size_t)(atof(lim) * 1073741824.0);
++    if( 0 == mxc_ntabs ) atexit(mxc_stats);
++    mxc_table *tab = &mxc_tabs[mxc_ntabs++]; memset(tab, 0, sizeof(*tab));
++    tab->dev = dev; tab->n = ntiles * 3 * MXC_KINDS; tab->e = (mxc_entry *)calloc(tab->n, sizeof(mxc_entry));
++    return tab;
++}
++static mxc_entry *mxc_entry_of( mxc_table *tab, size_t tile, int elem_size, int kind )
++{
++    const size_t idx = (tile * 3 + (8 == elem_size ? 0 : (4 == elem_size ? 1 : 2))) * MXC_KINDS + kind;
++    return idx < tab->n ? &tab->e[idx] : NULL;
++}
++static size_t mxc_bytes_of( int kind, int nrows, int ncols )
++{
++    const int ldk = hicma_mx_native_ld(ncols);
++    if( MXC_MXFP8 == kind ) return (size_t)MX_LT_LDR(nrows) * ldk + (hicma_mx_native_scale_bytes(nrows, ldk) + 255) / 256 * 256;
++    if( MXC_NVFP4 == kind ) return ((size_t)nrows * ldk / 2 + 255) / 256 * 256 + (hicma_nvfp4_scale_bytes(nrows, ldk) + 255) / 256 * 256 + 256;
++    return (size_t)nrows * ncols * 2;
++}
++__global__ void mxc_nvfp4_alpha_kernel( float *tile, const float *xa, const float *xb, float alpha, float beta )
++{
++    tile[4] = alpha * xa[1] * xb[1];
++    tile[5] = beta;
 +}
 +extern "C" {
 +void hicma_mx_cache_reset( void )
 +{
 +    std::lock_guard<std::mutex> g(mxc_mutex);
-+    long hits = 0, misses = 0, nomem = 0; size_t bytes = 0;
 +    for( int t = 0; t < mxc_ntabs; t++ ) {
 +        int cur = 0; cudaGetDevice(&cur); cudaSetDevice(mxc_tabs[t].dev);
 +        for( size_t i = 0; i < mxc_tabs[t].n; i++ ) if( mxc_tabs[t].e[i].codes ) cudaEventDestroy(mxc_tabs[t].e[i].ev);
 +        for( int c = 0; c < mxc_tabs[t].nchunks; c++ ) cudaFree(mxc_tabs[t].chunk[c]);
-+        cudaSetDevice(cur);
-+        hits += mxc_tabs[t].hits; misses += mxc_tabs[t].misses; nomem += mxc_tabs[t].nomem; bytes += mxc_tabs[t].bytes;
-+        free(mxc_tabs[t].e);
++        cudaSetDevice(cur); free(mxc_tabs[t].e);
 +    }
-+    if( mxc_ntabs > 0 ) fprintf(stderr, "MX cache: %ld encodes, %ld reuses, %ld without memory, %.2f GB kept on %d device(s)\n", misses, hits, nomem, bytes / 1073741824.0, mxc_ntabs);
-+    for( int t = 0; t < mxc_ntabs; t++ ) { mxc_tabs[t].n = 0; mxc_tabs[t].e = NULL; mxc_tabs[t].nchunks = 0; mxc_tabs[t].cur = 0; mxc_tabs[t].used = 0; }
 +    mxc_ntabs = 0;
 +}
-+/* Codes (layout of the tile) and scales of tile `tile` of `ntiles`, encoded from S on first use. -1: no cache for this operand. */
-+int hicma_mx_cache_get( size_t ntiles, size_t tile, int elem_size, int nrows, int ncols, const void *S, int lds,
-+        cudaStream_t stream, const uint8_t **codes, const uint8_t **scales )
++/* Memory for `count` tiles of nrows x ncols on the current device, before the factorization */
++void hicma_mx_cache_reserve( size_t ntiles, size_t count, int nrows, int ncols, int format )
++{
++    size_t per = 0;
++    if( mxc_env("HICMA_MX_CACHE") && MX_LT_OWN(nrows) && HICMA_MX_FP8_E4M3 == format ) per += mxc_bytes_of(MXC_MXFP8, nrows, ncols);
++    if( mxc_env("HICMA_MX_CACHE") && MX_LT_OWN(nrows) && HICMA_MX_NVFP4 == format )    per += mxc_bytes_of(MXC_NVFP4, nrows, ncols);
++    if( mxc_env("HICMA_HP_CACHE") ) per += mxc_bytes_of(MXC_FP16, nrows, ncols);
++    if( 0 == per ) return;
++    mxc_table *tab = mxc_table_of(ntiles);
++    if( NULL == tab ) return;
++    const size_t want = (count * per + MXC_CHUNK - 1) / MXC_CHUNK + 1;
++    while( (size_t)tab->nchunks < want && 0 == mxc_more(tab) ) { }
++    fprintf(stderr, "Tile cache, device %d: %d GiB reserved for %zu tiles of %d x %d (%.2f MB each)\n", tab->dev, tab->nchunks, count, nrows, ncols, per / 1048576.0);
++}
++/* Codes and scales of tile `tile` of `ntiles` (kind MXC_MXFP8: layout of the tile; MXC_NVFP4: packed, and *x its two floats),
++ * encoded from S on first use. -1: no cache for this operand. */
++static int mxc_get_low( int kind, size_t ntiles, size_t tile, int elem_size, int nrows, int ncols, const void *S, int lds,
++        cudaStream_t stream, const uint8_t **codes, const uint8_t **scales, const float **x )
 +{
 +    if( !MX_LT_OWN(nrows) ) return -1;
-+    int dev = 0; cudaGetDevice(&dev);
-+    mxc_table *tab = NULL;
-+    {   std::lock_guard<std::mutex> g(mxc_mutex);
-+        for( int t = 0; t < mxc_ntabs; t++ ) if( mxc_tabs[t].dev == dev ) tab = &mxc_tabs[t];
-+        if( NULL == tab ) {
-+            if( mxc_ntabs >= 16 ) return -1;
-+            const char *lim = getenv("HICMA_MX_CACHE_GB"); if( lim ) mxc_limit_bytes = (size_t)(atof(lim) * 1073741824.0);
-+            if( 0 == mxc_ntabs ) atexit(mxc_stats);
-+            tab = &mxc_tabs[mxc_ntabs++]; tab->dev = dev; tab->n = ntiles * 3; tab->e = (mxc_entry *)calloc(tab->n, sizeof(mxc_entry));
-+            tab->bytes = 0; tab->hits = tab->misses = tab->nomem = 0; tab->nchunks = 0; tab->cur = 0; tab->used = 0;
-+        }
-+    }
-+    const size_t idx = tile * 3 + (8 == elem_size ? 0 : (4 == elem_size ? 1 : 2));
-+    if( idx >= tab->n ) return -1;
-+    mxc_entry *e = &tab->e[idx];
++    mxc_table *tab = mxc_table_of(ntiles);
++    mxc_entry *e = tab ? mxc_entry_of(tab, tile, elem_size, kind) : NULL;
++    if( NULL == e ) return -1;
 +    if( NULL == e->codes ) {
-+        const int ldk = hicma_mx_native_ld(ncols), ldr = MX_LT_LDR(nrows);
-+        const size_t cb = (size_t)ldr * ldk, sb = hicma_mx_native_scale_bytes(nrows, ldk);
-+        uint8_t *c = mxc_alloc(tab, cb + ((sb + 255) / 256 * 256), mxc_limit_bytes);
++        const int ldk = hicma_mx_native_ld(ncols);
++        uint8_t *c = mxc_alloc(tab, mxc_bytes_of(kind, nrows, ncols));
 +        if( NULL == c ) { tab->nomem++; return -1; }
-+        uint8_t *sc = c + cb;
-+        cudaMemsetAsync(sc, 0, sb, stream);
-+        hicma_mx_encode_cols_GPU( HICMA_MX_FP8_E4M3, elem_size, nrows, ncols, S, lds, c, ldr, ldk, sc, stream );
++        if( MXC_MXFP8 == kind ) {
++            const size_t cb = (size_t)MX_LT_LDR(nrows) * ldk, sb = hicma_mx_native_scale_bytes(nrows, ldk);
++            e->scales = c + cb; e->x = NULL;
++            cudaMemsetAsync(e->scales, 0, sb, stream);
++            hicma_mx_encode_cols_GPU( HICMA_MX_FP8_E4M3, elem_size, nrows, ncols, S, lds, c, MX_LT_LDR(nrows), ldk, e->scales, stream );
++        } else {
++            const size_t cb = ((size_t)nrows * ldk / 2 + 255) / 256 * 256, sb = (hicma_nvfp4_scale_bytes(nrows, ldk) + 255) / 256 * 256;
++            e->scales = c + cb; e->x = (float *)(c + cb + sb);
++            cudaMemsetAsync(c, 0, cb + sb + 256, stream);
++            hicma_nvfp4_encode_GPU( elem_size, nrows, ncols, S, lds, c, ldk, e->scales, e->x, stream );
++        }
 +        cudaEventCreateWithFlags(&e->ev, cudaEventDisableTiming); cudaEventRecord(e->ev, stream);
-+        e->codes = c; e->scales = sc; tab->misses++;
++        e->codes = c; tab->misses[kind]++;
 +    } else {
-+        cudaStreamWaitEvent(stream, e->ev, 0); tab->hits++;
++        cudaStreamWaitEvent(stream, e->ev, 0); tab->hits[kind]++;
 +    }
-+    *codes = e->codes; *scales = e->scales;
++    *codes = e->codes; *scales = e->scales; *x = e->x;
 +    return 0;
 +}
-+/* Memory for `count` tiles of nrows x ncols on the current device, allocated before the factorization (HICMA_MX_CACHE=1) */
-+void hicma_mx_cache_reserve( size_t ntiles, size_t count, int nrows, int ncols )
++/* The FP16 copy of a tile (nrows x ncols, leading dimension nrows) cast from FP64 or FP32 on first use, when HICMA_HP_CACHE=1.
++ * Returns the copy, or NULL (the caller casts as usual). */
++const void *hicma_hp_cache_get( size_t ntiles, size_t tile, int elem_size, int nrows, int ncols, const void *S, int lds, cudaStream_t stream )
 +{
-+    const char *on = getenv("HICMA_MX_CACHE");
-+    if( NULL == on || atoi(on) <= 0 || !MX_LT_OWN(nrows) ) return;
-+    int dev = 0; cudaGetDevice(&dev);
-+    std::lock_guard<std::mutex> g(mxc_mutex);
-+    mxc_table *tab = NULL;
-+    for( int t = 0; t < mxc_ntabs; t++ ) if( mxc_tabs[t].dev == dev ) tab = &mxc_tabs[t];
-+    if( NULL == tab ) {
-+        if( mxc_ntabs >= 16 ) return;
-+        const char *lim = getenv("HICMA_MX_CACHE_GB"); if( lim ) mxc_limit_bytes = (size_t)(atof(lim) * 1073741824.0);
-+        if( 0 == mxc_ntabs ) atexit(mxc_stats);
-+        tab = &mxc_tabs[mxc_ntabs++]; tab->dev = dev; tab->n = ntiles * 3; tab->e = (mxc_entry *)calloc(tab->n, sizeof(mxc_entry));
-+        tab->bytes = 0; tab->hits = tab->misses = tab->nomem = 0; tab->nchunks = 0; tab->cur = 0; tab->used = 0;
++    static int on = -1;
++    if( on < 0 ) on = mxc_env("HICMA_HP_CACHE");
++    if( !on || (8 != elem_size && 4 != elem_size) ) return NULL;
++    mxc_table *tab = mxc_table_of(ntiles);
++    mxc_entry *e = tab ? mxc_entry_of(tab, tile, elem_size, MXC_FP16) : NULL;
++    if( NULL == e ) return NULL;
++    if( NULL == e->codes ) {
++        uint8_t *c = mxc_alloc(tab, mxc_bytes_of(MXC_FP16, nrows, ncols));
++        if( NULL == c ) { tab->nomem++; return NULL; }
++        if( 8 == elem_size ) double2half_GPU(nrows, ncols, (const double *)S, lds, c, nrows, stream);
++        else                 float2half_GPU(nrows, ncols, (const float *)S, lds, c, nrows, stream);
++        cudaEventCreateWithFlags(&e->ev, cudaEventDisableTiming); cudaEventRecord(e->ev, stream);
++        e->codes = c; tab->misses[MXC_FP16]++;
++    } else {
++        cudaStreamWaitEvent(stream, e->ev, 0); tab->hits[MXC_FP16]++;
 +    }
-+    const int ldk = hicma_mx_native_ld(ncols), ldr = MX_LT_LDR(nrows);
-+    const size_t per = (size_t)ldr * ldk + (hicma_mx_native_scale_bytes(nrows, ldk) + 255) / 256 * 256;
-+    const size_t per_chunk = MXC_CHUNK / per, want = (count + per_chunk - 1) / per_chunk;
-+    while( (size_t)tab->nchunks < want && 0 == mxc_more(tab, mxc_limit_bytes) ) { }
-+    fprintf(stderr, "MX cache, device %d: %d GiB reserved for %zu tiles of %d x %d\n", dev, tab->nchunks, count, nrows, ncols);
++    return e->codes;
 +}
-+/* The GEMM on codes and scales that are not those of the state (tile layout, rows multiples of 4) */
-+int hicma_mx_gemm_run_ext( hicma_mx_gemm_t *plan, int m, int n, int k, const uint8_t *codesA, const uint8_t *scalesA,
-+        const uint8_t *codesB, const uint8_t *scalesB, float alpha, float beta, float *C, int ldc, cudaStream_t stream )
++/* The GEMM on codes and scales that are not those of the state (rows multiples of 4) */
++static int mxc_gemm_run_ext( hicma_mx_gemm_t *plan, int m, int n, int k, const uint8_t *codesA, const uint8_t *scalesA, const float *xa,
++        const uint8_t *codesB, const uint8_t *scalesB, const float *xb, float alpha, float beta, float *C, int ldc, cudaStream_t stream )
 +{
-+    plan->own[0] = plan->own[1] = 1; plan->rows[0] = m; plan->rows[1] = n; plan->cols[0] = plan->cols[1] = k;
++    const int nv = (HICMA_MX_NVFP4 == plan->format);
++    plan->own[0] = plan->own[1] = nv ? 0 : 1; plan->rows[0] = m; plan->rows[1] = n; plan->cols[0] = plan->cols[1] = k;
 +    mx_lt_plan *p = mx_lt_plan_get(plan, m, n, hicma_mx_native_ld(k), ldc);
 +    if( NULL == p ) return -1;
 +    const void *sa = scalesA, *sb = scalesB;
 +    if( CUBLAS_STATUS_SUCCESS != cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_A_SCALE_POINTER, &sa, sizeof(sa))
 +            || CUBLAS_STATUS_SUCCESS != cublasLtMatmulDescSetAttribute(p->op, CUBLASLT_MATMUL_DESC_B_SCALE_POINTER, &sb, sizeof(sb)) ) return -1;
-+    cublasStatus_t status = cublasLtMatmul( plan->lt, p->op, &alpha, codesA, p->A, codesB, p->B, &beta, C, p->C, C, p->C,
++    const void *palpha = &alpha, *pbeta = &beta;
++    if( nv ) {
++        mxc_nvfp4_alpha_kernel<<<1, 1, 0, stream>>>(plan->tile, xa, xb, alpha, beta);
++        palpha = plan->tile + 4; pbeta = plan->tile + 5;
++    }
++    cublasStatus_t status = cublasLtMatmul( plan->lt, p->op, palpha, codesA, p->A, codesB, p->B, pbeta, C, p->C, C, p->C,
 +            &p->heur.algo, plan->lt_ws, plan->lt_wsz, stream );
 +    /* the descriptor goes back to the scales of the state for GEMMs that do not use the cache */
 +    sa = plan->scales[0]; sb = plan->scales[1];
@@ -360,12 +471,12 @@ index 37c3245..a99f9f5 100644
 +        float beta, float *C, int ldc, cudaStream_t stream )
 +{
 +    static int on = -1;
-+    if( on < 0 ) { const char *e = getenv("HICMA_MX_CACHE"); on = (NULL != e && atoi(e) > 0) ? 1 : 0; }
-+    const uint8_t *ca, *sa, *cb, *sb;
-+    if( on && HICMA_MX_FP8_E4M3 == plan->format
-+            && 0 == hicma_mx_cache_get(ntiles, tileA, a_elem_size, m, k, A, lda, stream, &ca, &sa)
-+            && 0 == hicma_mx_cache_get(ntiles, tileB, b_elem_size, n, k, B, ldb, stream, &cb, &sb) ) {
-+        return hicma_mx_gemm_run_ext(plan, m, n, k, ca, sa, cb, sb, alpha, beta, C, ldc, stream);
++    if( on < 0 ) on = mxc_env("HICMA_MX_CACHE");
++    const int kind = (HICMA_MX_NVFP4 == plan->format) ? MXC_NVFP4 : MXC_MXFP8;
++    const uint8_t *ca, *sa, *cb, *sb; const float *xa, *xb;
++    if( on && 0 == mxc_get_low(kind, ntiles, tileA, a_elem_size, m, k, A, lda, stream, &ca, &sa, &xa)
++           && 0 == mxc_get_low(kind, ntiles, tileB, b_elem_size, n, k, B, ldb, stream, &cb, &sb, &xb) ) {
++        return mxc_gemm_run_ext(plan, m, n, k, ca, sa, xa, cb, sb, xb, alpha, beta, C, ldc, stream);
 +    }
 +    return hicma_mx_gemm(plan, m, n, k, alpha, A, a_elem_size, lda, B, b_elem_size, ldb, beta, C, ldc, stream);
 +}

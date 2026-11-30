@@ -1,0 +1,16 @@
+k8_143360_2048 1.0e-6 offline e3_no_c00_r1 0 0 80 --fp8 0
+k8_143360_2048 1.0e-6 offline e3_no_c01_r1 0 1 80 --fp8 0
+k8_143360_2048 1.0e-6 offline e3_mx_c10_r1 1 0 80 --mx_format mxfp8
+k8_143360_2048 1.0e-6 offline e3_mx_c11_r1 1 1 80 --mx_format mxfp8
+k8_143360_2048 1.0e-6 offline e3_no_c01_r2 0 1 80 --fp8 0
+k8_143360_2048 1.0e-6 offline e3_no_c00_r2 0 0 80 --fp8 0
+k8_143360_2048 1.0e-6 offline e3_mx_c11_r2 1 1 80 --mx_format mxfp8
+k8_143360_2048 1.0e-6 offline e3_mx_c10_r2 1 0 80 --mx_format mxfp8
+k8_143360_2048 1.0e-8 offline e3_no_c00_r1 0 0 80 --fp8 0
+k8_143360_2048 1.0e-8 offline e3_no_c01_r1 0 1 80 --fp8 0
+k8_143360_2048 1.0e-8 offline e3_mx_c10_r1 1 0 80 --mx_format mxfp8
+k8_143360_2048 1.0e-8 offline e3_mx_c11_r1 1 1 80 --mx_format mxfp8
+k8_143360_2048 1.0e-8 offline e3_no_c01_r2 0 1 80 --fp8 0
+k8_143360_2048 1.0e-8 offline e3_no_c00_r2 0 0 80 --fp8 0
+k8_143360_2048 1.0e-8 offline e3_mx_c11_r2 1 1 80 --mx_format mxfp8
+k8_143360_2048 1.0e-8 offline e3_mx_c10_r2 1 0 80 --mx_format mxfp8

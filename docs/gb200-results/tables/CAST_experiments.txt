@@ -151,3 +151,137 @@ acc     mode     GEMMs DP/SP/HP/low           | no low tier |    MXFP8 (PR) | MX
    MX cache, device 1: 8636 encodes, 174408 reuses, 0 without memory, 34.79 GB in 40 chunk(s)
    MX cache, device 2: 8781 encodes, 178377 reuses, 0 without memory, 35.37 GB in 40 chunk(s)
    MX cache, device 3: 4794 encodes, 178934 reuses, 0 without memory, 19.31 GB in 40 chunk(s)
+
+## 9. NVFP4 encoded once per tile (HICMA_MX_CACHE=1, no FP16 copy), N = 143,360, NB = 2048, one GPU, Tflop/s, 2 runs each, PaRSEC at 85 % of the GPU memory
+problem    acc     mode     GEMMs DP/SP/HP/low         |      nv_cache0 |      nv_cache1 | change
+2D Matern  1.0e-2  offline  0/0/40805/13935            |    327.6/328.1 |    360.6/359.3 |  +9.8%
+2D Matern  1.0e-2  online   0/0/6329/48411             |    287.0/287.6 |    347.7/348.5 | +21.1%
+2D Matern  1.0e-3  online   0/37/15826/38877           |    281.6/290.9 |    336.3/339.2 | +18.0%
+2D Matern  1.0e-4  offline  0/27645/26880/215          |      99.1/99.0 |      99.1/99.0 |  -0.0%
+2D Matern  1.0e-4  online   0/2273/25608/26859         |    249.4/257.7 |    282.2/282.1 | +11.3%
+2D Matern  1.0e-6  online   0/19293/26817/8630         |    123.8/121.2 |    126.0/126.2 |  +2.9%
+2D Matern  1.0e-8  online   2628/38360/11954/1798      |      66.9/67.1 |      67.2/67.2 |  +0.3%
+3D sq-exp  1.0e-2  offline  0/0/24697/30043            |    314.6/316.6 |    382.3/378.7 | +20.6%
+3D sq-exp  1.0e-2  online   84/0/7218/47438            |  272.5*/279.1* |  332.1*/331.8* | +20.4%
+3D sq-exp  1.0e-3  online   0/540/13424/40776          |    281.9/280.5 |    322.2/326.5 | +15.3%
+3D sq-exp  1.0e-4  offline  0/20415/20125/14200        |    120.1/120.1 |    123.8/123.4 |  +2.9%
+3D sq-exp  1.0e-4  online   0/3424/18388/32928         |    237.0/236.9 |    265.2/261.0 | +11.0%
+3D sq-exp  1.0e-6  online   0/16114/19429/19197        |    136.7/136.3 |    141.4/141.4 |  +3.6%
+3D sq-exp  1.0e-8  online   3742/27115/14086/9797      |      76.2/76.0 |      76.8/76.9 |  +1.0%
+
+## 10. The FP16 copy of a tile kept (HICMA_HP_CACHE=1), alone and with the low-tier cache; PaRSEC at 80 %. c00: no cache; c01: FP16 copy; c10: low tier once; c11: both
+   no low tier, without and with the FP16 copy:
+problem    acc     mode     GEMMs DP/SP/HP/low         |         no_c00 |         no_c01 | change
+2D Matern  1.0e-2  offline  0/0/54740/0                |    344.3/307.7 |    405.2/401.4 | +23.7%
+2D Matern  1.0e-2  online   0/0/54740/0                |    327.4/327.0 |    327.5/351.1 |  +3.7%
+2D Matern  1.0e-3  online   0/37/54703/0               |    324.3/314.2 |    352.8/347.5 |  +9.7%
+2D Matern  1.0e-4  offline  0/27645/27095/0            |      99.1/99.1 |    100.5/100.4 |  +1.4%
+2D Matern  1.0e-4  online   0/2273/52467/0             |    276.7/272.3 |    297.1/294.7 |  +7.8%
+2D Matern  1.0e-6  online   0/19293/35447/0            |    125.4/125.4 |    128.6/128.7 |  +2.6%
+2D Matern  1.0e-8  online   2628/38360/13752/0         |      67.1/67.2 |      67.6/67.5 |  +0.6%
+3D sq-exp  1.0e-2  offline  0/0/54740/0                |    342.5/347.3 |    406.9/404.9 | +17.7%
+3D sq-exp  1.0e-2  online   0/0/54740/0                |    325.8/318.1 |    360.2/356.1 | +11.2%
+3D sq-exp  1.0e-3  online   0/540/54200/0              |    313.4/300.6 |    330.6/339.7 |  +9.2%
+3D sq-exp  1.0e-4  offline  0/20415/34325/0            |    122.1/122.1 |    125.3/125.3 |  +2.7%
+3D sq-exp  1.0e-4  online   0/3424/51316/0             |    257.8/255.6 |    269.0/276.5 |  +6.2%
+3D sq-exp  1.0e-6  online   0/16114/38626/0            |    140.3/139.6 |    144.6/144.8 |  +3.3%
+3D sq-exp  1.0e-8  online   3742/27115/23883/0         |      76.6/76.7 |      77.3/77.6 |  +1.0%
+2D Matern  1.0e-6  offline  0/52965/1775/0             |      60.1/60.1 |      60.1/60.1 |  +0.0%
+2D Matern  1.0e-8  offline  29514/25226/0/0            |      44.2/44.2 |      44.2/44.2 |  -0.0%
+2D Matern  1.0e-2  offline  0/0/54740/0                |    345.2/344.8 |    401.2/406.1 | +17.0%
+2D Matern  1.0e-2  online   0/0/54740/0                |    325.5/325.1 |    336.6/358.3 |  +6.8%
+   MXFP8 encoded once, without and with the FP16 copy:
+problem    acc     mode     GEMMs DP/SP/HP/low         |         mx_c10 |         mx_c11 | change
+2D Matern  1.0e-2  offline  0/0/29846/24894            |    378.1/379.4 |    411.5/411.8 |  +8.7%
+2D Matern  1.0e-2  online   0/0/2732/52008             |    364.3/365.4 |    366.1/364.6 |  +0.1%
+2D Matern  1.0e-3  online   0/37/9595/45108            |    356.8/358.3 |    361.5/361.7 |  +1.1%
+2D Matern  1.0e-4  offline  0/27645/25992/1103         |      99.2/99.2 |    100.6/100.5 |  +1.4%
+2D Matern  1.0e-4  online   0/2273/18341/34126         |    293.0/293.5 |    301.7/300.2 |  +2.6%
+2D Matern  1.0e-6  online   0/19293/22572/12875        |    127.1/127.3 |    129.1/129.0 |  +1.5%
+2D Matern  1.0e-8  online   2628/38360/10785/2967      |      67.3/67.4 |      67.5/67.7 |  +0.4%
+3D sq-exp  1.0e-2  offline  0/0/21392/33348            |    390.9/387.1 |    411.9/413.9 |  +6.1%
+3D sq-exp  1.0e-2  online   2600/0/3254/48886          |  213.0*/210.3* |  207.9*/214.0* |  -0.3%
+3D sq-exp  1.0e-3  online   0/540/9423/44777           |    343.3/339.1 |    339.2/344.1 |  +0.1%
+3D sq-exp  1.0e-4  offline  0/20415/18166/16159        |    124.1/124.1 |    125.8/125.7 |  +1.3%
+3D sq-exp  1.0e-4  online   0/3424/13579/37737         |    273.5/272.3 |    276.4/278.8 |  +1.7%
+3D sq-exp  1.0e-6  online   0/16115/15483/23142        |    142.4/143.3 |    144.8/144.2 |  +1.2%
+3D sq-exp  1.0e-8  online   3742/27115/11743/12140     |      76.8/77.2 |      77.8/77.4 |  +0.7%
+2D Matern  1.0e-6  offline  0/52965/1775/0             |      60.1/60.1 |      60.1/60.1 |  +0.0%
+2D Matern  1.0e-8  offline  29514/25226/0/0            |      44.2/44.2 |      44.2/44.2 |  -0.0%
+   NVFP4 encoded once, without and with the FP16 copy:
+problem    acc     mode     GEMMs DP/SP/HP/low         |         nv_c10 |         nv_c11 | change
+2D Matern  1.0e-2  offline  0/0/40805/13935            |    361.6/361.8 |    404.3/404.1 | +11.8%
+2D Matern  1.0e-2  online   0/0/6329/48411             |    345.5/348.3 |    346.0/349.0 |  +0.2%
+2D Matern  1.0e-3  online   0/37/15826/38877           |    339.3/338.4 |    345.1/341.9 |  +1.4%
+2D Matern  1.0e-4  offline  0/27645/26880/215          |      99.2/99.2 |    100.6/100.5 |  +1.4%
+2D Matern  1.0e-4  online   0/2273/25608/26859         |    280.2/283.8 |    290.1/293.7 |  +3.5%
+2D Matern  1.0e-6  online   0/19293/26817/8630         |    126.4/126.3 |    127.9/128.5 |  +1.5%
+2D Matern  1.0e-8  online   2628/38360/11954/1798      |      67.2/67.2 |      67.3/67.5 |  +0.3%
+3D sq-exp  1.0e-2  offline  0/0/24697/30043            |    351.8/379.9 |    402.4/401.4 |  +9.9%
+3D sq-exp  1.0e-2  online   84/0/7218/47438            |  291.2*/331.8* |  317.6*/327.3* |  +3.5%
+3D sq-exp  1.0e-3  online   0/540/13424/40776          |    294.4/326.9 |    323.0/333.4 |  +5.7%
+3D sq-exp  1.0e-4  offline  0/20415/20125/14200        |    121.6/123.6 |    125.2/125.3 |  +2.2%
+3D sq-exp  1.0e-4  online   0/3424/18388/32928         |    246.5/264.8 |    263.9/269.9 |  +4.4%
+3D sq-exp  1.0e-6  online   0/16114/19429/19197        |    134.5/141.9 |    142.0/143.6 |  +3.3%
+3D sq-exp  1.0e-8  online   3742/27115/14086/9797      |      76.2/77.1 |      77.2/77.6 |  +1.0%
+   Residuals with and without the caches (one GPU): equal in all pairs
+   k4_32768_1024_1.0e-4_offline_d1_mx_c11 residual=9.333838e-07 info=0 DP/SP/HP/low=0/2596/2312/52
+   k4_32768_1024_1.0e-4_offline_d1_no_c00 residual=9.079947e-07 info=0 DP/SP/HP/low=0/2596/2364/0
+   k4_32768_1024_1.0e-4_offline_d1_no_c01 residual=9.079947e-07 info=0 DP/SP/HP/low=0/2596/2364/0
+   k4_32768_1024_1.0e-4_online_d1_mx_c00 residual=4.022344e-06 info=0 DP/SP/HP/low=0/455/2280/2225
+   k4_32768_1024_1.0e-4_online_d1_mx_c11 residual=4.022344e-06 info=0 DP/SP/HP/low=0/455/2280/2225
+   k4_32768_1024_1.0e-4_online_d1_no_c00 residual=2.237484e-06 info=0 DP/SP/HP/low=0/455/4505/0
+   k4_32768_1024_1.0e-4_online_d1_no_c01 residual=2.237484e-06 info=0 DP/SP/HP/low=0/455/4505/0
+   k4_32768_1024_1.0e-4_online_d1_nv_c00 residual=4.152788e-06 info=0 DP/SP/HP/low=0/455/2872/1633
+   k4_32768_1024_1.0e-4_online_d1_nv_c10 residual=4.152788e-06 info=0 DP/SP/HP/low=0/455/2872/1633
+   k4_32768_1024_1.0e-4_online_d1_nv_c11 residual=4.152788e-06 info=0 DP/SP/HP/low=0/455/2872/1633
+   k8_40960_2048_1.0e-2_offline_d1_fp8_c00 residual=6.338639e-05 info=0 DP/SP/HP/low=0/0/703/437
+   k8_40960_2048_1.0e-2_offline_d1_fp8_c01 residual=6.338639e-05 info=0 DP/SP/HP/low=0/0/703/437
+   k8_40960_2048_1.0e-2_offline_d1_mx_c00 residual=6.340920e-05 info=0 DP/SP/HP/low=0/0/703/437
+   k8_40960_2048_1.0e-2_offline_d1_mx_c11 residual=6.340920e-05 info=0 DP/SP/HP/low=0/0/703/437
+   k8_40960_2048_1.0e-2_online_d1_nv_c00 residual=2.079678e-04 info=0 DP/SP/HP/low=0/0/338/802
+   k8_40960_2048_1.0e-2_online_d1_nv_c11 residual=2.079678e-04 info=0 DP/SP/HP/low=0/0/338/802
+   k8_40960_2048_1.0e-6_online_d1_mx_c00 residual=4.874200e-07 info=0 DP/SP/HP/low=0/727/357/56
+   k8_40960_2048_1.0e-6_online_d1_mx_c11 residual=4.874200e-07 info=0 DP/SP/HP/low=0/727/357/56
+   q3_32768_1024_1.0e-4_offline_d1_nv_c00 residual=5.262962e-06 info=0 DP/SP/HP/low=0/1878/1886/1196
+   q3_32768_1024_1.0e-4_offline_d1_nv_c11 residual=5.262962e-06 info=0 DP/SP/HP/low=0/1878/1886/1196
+
+## 11. 4 GPUs, N = 286,720 (3D squared exponential, NB = 2048), one run at a time per node; caches with PaRSEC at 50 % of the GPU memory and at most 80 GiB of copies per device
+acc     mode     |  no low, 95 % | no low, 50 % | no low + FP16 | MXFP8, 95 % | MXFP8 once + FP16 | NVFP4 once + FP16 | FP16 copy vs no low | MXFP8 both vs no low
+1.0e-4  offline  |   607.3/611.6 |        605.1 |   627.8/625.7 |       603.4 |       628.5/629.1 |             625.2 |              +2.8% |               +3.2%
+1.0e-4  online   |   802.9/754.9 |        740.3 |   812.8/808.7 |       777.8 |       824.4/786.9 |             787.3 |              +4.1% |               +3.4%
+1.0e-6  offline  |   367.8/366.5 |        368.4 |   370.4/369.3 |       368.0 |       279.8/372.4 |             371.9 |              +0.7% |              -11.2%
+1.0e-6  online   |   644.2/668.5 |        661.2 |   687.4/687.8 |       662.2 |       679.1/665.6 |             645.9 |              +4.8% |               +2.4%
+1.0e-8  offline  |   246.6/247.1 |        247.7 |   248.6/248.9 |       247.1 |       248.3/248.7 |             248.9 |              +0.8% |               +0.7%
+1.0e-8  online   |   393.8/394.1 |        393.4 |   401.6/406.7 |       393.7 |       403.9/407.4 |             398.2 |              +2.6% |               +3.0%
+   Residuals on 4 GPUs with and without the caches:
+   k4_32768_1024_1.0e-4_offline_g4bchk_mx_c11 residual=9.333838e-07 info=0 DP/SP/HP/low=0/2596/2312/52
+   k4_32768_1024_1.0e-4_offline_g4bchk_no_c00 residual=9.079947e-07 info=0 DP/SP/HP/low=0/2596/2364/0
+   k4_32768_1024_1.0e-4_offline_g4bchk_no_c01 residual=9.079947e-07 info=0 DP/SP/HP/low=0/2596/2364/0
+   k4_32768_1024_1.0e-4_offline_g4bchk_nv_c00 residual=9.079947e-07 info=0 DP/SP/HP/low=0/2596/2364/0
+   k4_32768_1024_1.0e-4_offline_g4bchk_nv_c11 residual=9.079947e-07 info=0 DP/SP/HP/low=0/2596/2364/0
+   k4_32768_1024_1.0e-4_online_g4bchk_mx_c11 residual=4.022344e-06 info=0 DP/SP/HP/low=0/455/2280/2225
+   k4_32768_1024_1.0e-4_online_g4bchk_no_c00 residual=2.237484e-06 info=0 DP/SP/HP/low=0/455/4505/0
+   k4_32768_1024_1.0e-4_online_g4bchk_no_c01 residual=2.237484e-06 info=0 DP/SP/HP/low=0/455/4505/0
+   k4_32768_1024_1.0e-4_online_g4bchk_nv_c00 residual=4.152788e-06 info=0 DP/SP/HP/low=0/455/2872/1633
+   k4_32768_1024_1.0e-4_online_g4bchk_nv_c11 residual=4.152788e-06 info=0 DP/SP/HP/low=0/455/2872/1633
+   k8_40960_2048_1.0e-2_online_g4bchk_mx_c11 residual=1.840116e-04 info=0 DP/SP/HP/low=0/0/160/980
+   k8_40960_2048_1.0e-2_online_g4bchk_no_c00 residual=8.081737e-06 info=0 DP/SP/HP/low=0/0/1140/0
+   k8_40960_2048_1.0e-2_online_g4bchk_no_c01 residual=8.081737e-06 info=0 DP/SP/HP/low=0/0/1140/0
+   k8_40960_2048_1.0e-2_online_g4bchk_nv_c00 residual=2.079678e-04 info=0 DP/SP/HP/low=0/0/338/802
+   k8_40960_2048_1.0e-2_online_g4bchk_nv_c11 residual=2.079678e-04 info=0 DP/SP/HP/low=0/0/338/802
+
+## 12. Tile size: 2D Matern, N = 143,360, ONLINE, one GPU, Tflop/s, one run each (c00 no cache, c01 FP16 copy, c11 MXFP8 once + FP16 copy)
+acc     variant                    |  NB 1024 |  NB 2048 |  NB 4096 | 4096 vs 2048 | GEMMs DP/SP/HP/low at 1024, 2048, 4096
+1.0e-4  no low tier                |     61.6 |    277.7 |    241.0 |       -13.2% | 0/8830/438750/0  0/2273/52467/0  0/540/6005/0
+1.0e-4  MXFP8 as in the PR         |     62.4 |    279.2 |    247.4 |       -11.4% | 0/8830/108244/330506  0/2273/18341/34126  0/540/2910/3095
+1.0e-4  no low tier + FP16 copy    |     69.3 |    296.1 |    250.0 |       -15.6% | 0/8830/438750/0  0/2273/52467/0  0/540/6005/0
+1.0e-4  MXFP8 once + FP16 copy     |     69.6 |    300.7 |    256.5 |       -14.7% | 0/8830/108244/330506  0/2273/18341/34126  0/540/2910/3095
+1.0e-6  no low tier                |     60.4 |    125.5 |    107.3 |       -14.5% | 0/107933/339647/0  0/19293/35447/0  0/3289/3256/0
+1.0e-6  MXFP8 as in the PR         |     61.0 |    125.8 |    107.5 |       -14.6% | 0/107933/191432/148215  0/19293/22572/12875  0/3289/2366/890
+1.0e-6  no low tier + FP16 copy    |     66.7 |    128.9 |    108.0 |       -16.2% | 0/107933/339647/0  0/19293/35447/0  0/3289/3256/0
+1.0e-6  MXFP8 once + FP16 copy     |     66.3 |    129.0 |    108.3 |       -16.0% | 0/107933/191432/148215  0/19293/22572/12875  0/3289/2366/890
+1.0e-8  no low tier                |     53.3 |     67.3 |     64.4 |        -4.2% | 10456/280311/156813/0  2628/38360/13752/0  616/4971/958/0
+1.0e-8  MXFP8 as in the PR         |     53.2 |     67.2 |     64.5 |        -4.1% | 10456/280311/116974/39839  2628/38360/10785/2967  616/4971/783/175
+1.0e-8  no low tier + FP16 copy    |     53.7 |     67.6 |     64.7 |        -4.4% | 10456/280311/156813/0  2628/38360/13752/0  616/4971/958/0
+1.0e-8  MXFP8 once + FP16 copy     |     52.8 |     67.6 |     64.4 |        -4.7% | 10456/280311/116974/39839  2628/38360/10785/2967  616/4971/783/175
