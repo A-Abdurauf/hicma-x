@@ -4,10 +4,10 @@ import os, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from data import ONE, FOUR3D, FOUR2D, CACHE, SCAL, g8
+from data import ONE, FOUR3D, FOUR2D, CACHE, PERGEMM, g8
 HERE = os.path.dirname(os.path.abspath(__file__))
 SURF, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
-C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
+C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#9cc3ee"]
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.edgecolor": INK2, "axes.labelcolor": INK,
     "text.color": INK, "xtick.color": INK2, "ytick.color": INK2, "figure.facecolor": SURF, "axes.facecolor": SURF,
     "savefig.facecolor": SURF, "axes.spines.top": False, "axes.spines.right": False, "axes.titlesize": 10.5,
@@ -49,36 +49,56 @@ def builds(table, accs, lowsets=True):
 LEG = [(UP, "upstream main"), (PR, "pull request 15")]
 
 draw("fig1_onegpu.png", "One GB200, N = 143,360, 2D Matérn (1, 0.1, 0.5): Tflop/s against the requested accuracy", builds(ONE, A8), A8, "Requested accuracy", LEG,
-     "Tflop/s of the factorization, tile 2,048, GPU clock 1,965 MHz, one batch of 29 November. Colour: build. Solid with stars: ONLINE; dashed with triangles: OFFLINE. Higher is better.")
+     "Tflop/s of the factorization, tile 2,048, one batch of 29 November. Colour: build. Solid with stars: ONLINE; dashed with triangles: OFFLINE. Higher is better.")
 
 A3 = ["1e-4", "1e-6", "1e-8"]
 draw("fig4_four3d.png", "Four GB200, N = 286,720, 3D squared exponential: Tflop/s against the requested accuracy", builds(FOUR3D, A3), A3, "Requested accuracy", LEG,
-     "One run at a time on the 4 GPUs of a node, tile 2,048, GPU clock 1,965 MHz, 29-30 November. Colour: build. Solid with stars: ONLINE; dashed with triangles: OFFLINE.")
+     "One run at a time on the 4 GPUs of a node, tile 2,048, 29-30 November. Colour: build. Solid with stars: ONLINE; dashed with triangles: OFFLINE.")
 
-draw("fig5_four2d.png", "Four GB200, N = 286,720, 2D Matérn (1, 0.1, 0.5): the builds and the copies kept per tile",
-     [("FP64/FP32/FP16", both(UP, FOUR2D, "up_no", A3) + both(PR, FOUR2D, "pr_no", A3) + both(EX, FOUR2D, "pr_hp", A3)),
-      ("+ MXFP8  ·  upstream: FP8 per tile  ·  NVFP4 with both copies", both(UP, FOUR2D, "up_fp8", A3) + both(PR, FOUR2D, "pr_mx", A3) + both(EX, FOUR2D, "mx_both", A3) + both(NV, FOUR2D, "nv_both", A3))],
-     A3, "Requested accuracy", LEG + [(EX, "experiment: FP16 copy (and MXFP8 codes) kept per tile"), (NV, "experiment: NVFP4 codes and FP16 copy kept")],
-     "One run at a time on the 4 GPUs of a node, tile 2,048, 1,965 MHz, 30 November. The copies are an experiment patch, not in the pull request; PaRSEC then gets 50 % of the GPU memory.")
+def bars(name, title, panels, groups, series, foot, gain=None):
+    """Grouped bars. panels: [(panel title, {series key: [value per group or None]})]; series: [(key, colour index, legend label)];
+    gain=(base key, top key): the top bar is labelled with its value and its gain over the base bar."""
+    n = len(panels); k = len(series); w = 0.8 / k
+    f, axs = plt.subplots(1, n, figsize=(16.7, 5.6), sharey=True, squeeze=False)
+    top = max(y for _, v in panels for ys in v.values() for y in ys if y is not None)
+    for j, (pt, vals) in enumerate(panels):
+        ax = axs[0][j]; ax.set_title(pt)
+        for q, (key, ci, lab) in enumerate(series):
+            for g, y in enumerate(vals.get(key, [None] * len(groups))):
+                if y is None: continue
+                x = g + (q - (k - 1) / 2) * w
+                ax.bar(x, y, w * 0.9, color=C[ci], zorder=3)
+                t, bold = f"{y:.0f}", False
+                if gain and key == gain[1] and vals[gain[0]][g]: t, bold = f"{y:.0f}\n{100 * (y / vals[gain[0]][g] - 1):+.0f}%", True
+                ax.text(x, y + 0.012 * top, t, ha="center", va="bottom", fontsize=9.5 if k < 4 else 8, rotation=0 if k < 4 else 90,
+                        fontweight="bold" if bold else "normal", color=INK if bold else INK2, linespacing=1.1)
+        ax.grid(True, axis="y", color=GRID, lw=0.8); ax.set_axisbelow(True)
+        ax.set_xticks(range(len(groups))); ax.set_xticklabels(groups); ax.set_xlim(-0.55, len(groups) - 0.45)
+        if j == 0: ax.set_ylabel("Tflop/s")
+    axs[0][0].set_ylim(0, top * 1.2)
+    h = [plt.Rectangle((0, 0), 1, 1, color=C[ci], label=lab) for _, ci, lab in series]
+    f.legend(handles=h, loc="upper center", ncol=min(len(series), 3), bbox_to_anchor=(0.5, 0.93), fontsize=10.5, columnspacing=2.2, handlelength=1.6)
+    f.suptitle(title, x=0.01, y=0.995, ha="left", fontsize=13.5, fontweight="bold")
+    f.text(0.01, 0.012, foot, fontsize=9, color=INK2, ha="left", va="bottom")
+    f.tight_layout(rect=(0, 0.06, 1, 0.86 if len(series) <= 3 else 0.81))
+    f.savefig(os.path.join(HERE, name), dpi=144); plt.close(f)
 
-AC = ["1e-2", "1e-3", "1e-4", "1e-6", "1e-8"]
-def cv(var, accs): return [(i, m, [CACHE[v].get((a, m)) for a in accs]) for i, v in var for m in ("ONLINE", "OFFLINE")]
-def one(key, accs, ci): return [(ci, m, [ONE.get((a, m), {}).get(key) for a in accs]) for m in ("ONLINE", "OFFLINE")]
-draw("fig2_copies.png", "One GB200, N = 143,360, 2D Matérn: casting a tile once instead of in every GEMM",
-     [("FP64/FP32/FP16", cv([(PR, "no_c00"), (EX, "no_c01")], AC)),
-      ("+ MXFP8", one("pr_mx", AC, PR) + cv([(NV, "mx_c10"), (EX, "mx_c11")], AC)),
-      ("+ NVFP4", one("pr_nv", AC, PR) + cv([(NV, "nv_c10"), (EX, "nv_c11")], AC))],
-     AC, "Requested accuracy", [(PR, "cast in every GEMM (pull request 15)"), (NV, "low-tier codes kept per tile"), (EX, "FP16 copy kept too")],
-     "Experiment patch on pull request 15, means of two runs, 4 runs at once, 1,965 MHz, 30 November; the per-GEMM lines of the MXFP8 and NVFP4 panels are from the batch of 29 November. Same residuals with and without the copies.")
+CASES = [("1e-2", "OFFLINE"), ("1e-2", "ONLINE"), ("1e-3", "ONLINE"), ("1e-4", "ONLINE")]
+col = lambda d: [d.get(c) for c in CASES]
+bars("fig2_copies.png", "One GB200, N = 143,360, 2D Matérn: casting a tile once instead of in every GEMM",
+     [("FP64/FP32/FP16", {"per": col(CACHE["no_c00"]), "copy": col(CACHE["no_c01"])}),
+      ("+ MXFP8", {"per": col(PERGEMM["mx"]), "copy": col(CACHE["mx_c11"])}),
+      ("+ NVFP4", {"per": col(PERGEMM["nv"]), "copy": col(CACHE["nv_c11"])})],
+     [f"{a}\n{m}" for a, m in CASES], [("per", PR, "cast in every GEMM (as in pull request 15)"), ("copy", EX, "copies kept per tile and reused (experiment)")],
+     "Copies kept per tile and per GPU: the FP16 copy, and the MXFP8 or NVFP4 codes in the two right panels. Means of two runs, 30 November. Same residuals with and without the copies.",
+     gain=("per", "copy"))
 
-GP = [1, 2, 4]
-def sc(who, a, m, ci): return (ci, m, [SCAL.get((who, a, m, g)) for g in GP])
-draw("fig3_gpus.png", "One to four GB200 at N = 143,360, 3D squared exponential (GPU clock 1,200 MHz, 17-18 November)",
-     [("FP16 only  ·  1e-2", [sc("upstream", "1e-2", "OFFLINE", UP), sc("branch", "1e-2", "OFFLINE", PR)]),
-      ("FP32 + FP16  ·  1e-4", [sc("upstream", "1e-4", "ONLINE", UP), sc("branch", "1e-4", "ONLINE", PR)]),
-      ("FP32 + FP16  ·  1e-6", [sc("upstream", "1e-6", "OFFLINE", UP), sc("branch", "1e-6", "OFFLINE", PR)])],
-     ["1 GPU", "2 GPUs", "4 GPUs"], "GPUs of one node", [(UP, "upstream main"), (PR, "branch mx-formats (the casts of the pull request)")],
-     "No low tier. These runs are at 1,200 MHz and are not comparable with the other figures (1,965 MHz). The relative error at N = 40,960 is the same on one and on four GPUs.")
+def four(mode): return {k: [FOUR2D[(a, mode)][k] for a in A3] for k in ("up_no", "up_fp8", "pr_no", "pr_hp", "pr_mx", "mx_both")}
+bars("fig5_four2d.png", "Four GB200, N = 286,720, 2D Matérn (1, 0.1, 0.5): upstream, the pull request, and the copies kept per tile",
+     [("ONLINE", four("ONLINE")), ("OFFLINE", four("OFFLINE"))], A3,
+     [("up_no", UP, "upstream, no low tier"), ("up_fp8", 5, "upstream, FP8 per tile"), ("pr_no", PR, "pull request 15, no low tier"),
+      ("pr_hp", EX, "experiment: no low tier, FP16 copy kept"), ("pr_mx", NV, "pull request 15, MXFP8"), ("mx_both", 4, "experiment: MXFP8, codes and FP16 copy kept")],
+     "One run at a time on the 4 GPUs of a node, tile 2,048, 30 November; x axis: requested accuracy. The copies are an experiment patch, not in the pull request.")
 
 def pair(ci, m, a, b): return (ci, m, [a, b])
 F = lambda k, m: FOUR2D[("1e-4", m)][k]

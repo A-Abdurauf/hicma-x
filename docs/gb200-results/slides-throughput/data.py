@@ -41,6 +41,14 @@ for l in sect(10).split("\n"):
     m = re.match(r"2D Matern\s+(1\.0e-\d)\s+(offline|online)\s+\S+\s+\|\s*(\S+)\s+\|\s*(\S+)\s+\|", l)
     if m and cur:
         CACHE[cur[0]][(ACC(m.group(1)), m.group(2).upper())] = mean(m.group(3)); CACHE[cur[1]][(ACC(m.group(1)), m.group(2).upper())] = mean(m.group(4))
+# one GPU, 2D Matern: the low tier encoded in every GEMM, experiment build of 30 November (sections 2 and 9): "mx"/"nv" -> (acc, MODE) -> Tflop/s
+PERGEMM = {"mx": {}, "nv": {}}
+for l in sect(2).split("(first attempt")[0].split("\n"):
+    m = re.match(r"k8_143360_2048\s+(1\.0e-\d)\s+(offline|online)\s+\S+\s+\|\s*(\S+)\s+\|", l)
+    if m: PERGEMM["mx"][(ACC(m.group(1)), m.group(2).upper())] = mean(m.group(3))
+for l in sect(9).split("\n"):
+    m = re.match(r"2D Matern\s+(1\.0e-\d)\s+(offline|online)\s+\S+\s+\|\s*(\S+)\s+\|", l)
+    if m: PERGEMM["nv"][(ACC(m.group(1)), m.group(2).upper())] = mean(m.group(3))
 # 18 November (1200 MHz): one to four GPUs at N = 143,360, 3D squared exponential
 SCAL = {}
 for f, who in (("SC_scaling.txt", "branch"), ("SM_scaling_main.txt", "upstream")):

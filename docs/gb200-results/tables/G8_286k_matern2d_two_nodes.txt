@@ -67,3 +67,20 @@ N = 405,504  online   upstream, FP8 per tile   |          830.1 |       26.8 s |
 N = 405,504  offline  PR, no low tier          |          537.6 |       41.3 s | 0/612110/662086/0
 N = 405,504  offline  PR, MXFP8                |          537.6 |       41.3 s | 0/612110/618121/43965
 N = 405,504 ONLINE: PR MXFP8 / PR no low tier = 1.04, PR / upstream without a low tier = 1.01, PR MXFP8 / upstream FP8 per tile = 1.60
+
+Addendum (30 November, later the same day): the GPU clock dropped from 1965 to 1200 MHz on every node
+  Measured under load: 1965 MHz on gb200-001 at 04:50 (stage 2), 1200 MHz on gb200-016 and gb200-001 from about 11:00; with a process attached 1200 MHz on
+  002, 005, 007, 008, 009, 013 (scripts/g8/check.sh). "Applications Clocks" reads 1200 MHz (current and default), maximum 1965 MHz, no throttle reason
+  active, 33-35 C, persistence mode disabled, all nodes booted 29 November 17:15. Last run placed at 1965 MHz: stage 3 at about 05:15.
+  The same cases at both clocks, N = 286,720, no low tier, PR build (stage 2 / stage 8), Tflop/s:
+    8 GPUs OFFLINE  810.9 -> 507.8      8 GPUs ONLINE  1176.2 -> 1182.9      8 GPUs ONLINE MXFP8  1167.8 -> 1190.9
+    4 GPUs OFFLINE  417.4 -> 260.4      4 GPUs ONLINE   729.1 ->  737.0
+  OFFLINE follows the clock (0.63); ONLINE on 4 and 8 GPUs does not change at this size.
+  Stage 5 (N = 344,064 and 405,504), stage 6 and stage 7 ran at 1200 MHz (stage 5 by inference: its OFFLINE result equals that of stage 6).
+  N = 405,504 ONLINE over all runs of stages 5-7: no low tier without copies 1268.3 to 1332.0 (7 runs, mean 1298.0); MXFP8 without copies 1297.4 to
+  1341.4 (4 runs, mean 1313.4): level within the spread. With the FP16 copy 1335.6, 1341.1, 1346.9 (+3 %); MXFP8 with codes and FP16 copy 1341.0,
+  1345.0, 1345.2 (+2 %); the 80 GiB of copies per GPU were full (up to 51,032 requests per GPU fell back to casting). N = 286,720 ONLINE with copies:
+  1224.1 (FP16 copy), 1206.8 (MXFP8 both). N = 405,504 OFFLINE: 537.6 without and 543.7 with copies.
+  Residuals with the copies on two nodes, N = 57,344 ONLINE: 3.701560e-06 (MXFP8, both copies) and 2.045351e-06 (no low tier, FP16 copy): the PR's digits.
+  One GPU, unscaled FP8 (--fp8_scaling 0), 2D Matern N = 143,360, 1200 MHz, gb200-016 (tables/PR15_B15_unscaled_fp8_1200MHz_lines.txt): PR over upstream
+  1.05 at 1e-4 OFFLINE, 1.33 at 1e-5 ONLINE, 1.14 at 1e-6 ONLINE (1.58 at 1e-4 ONLINE, where both lose positive definiteness).
