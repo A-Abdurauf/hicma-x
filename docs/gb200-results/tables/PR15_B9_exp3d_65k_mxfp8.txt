@@ -1,0 +1,34 @@
+Relative error ||A - L L^T|| / ||A|| of the accuracy points of PR 15 on GB200 (native block-scaled GEMMs).
+usage: acc_table.py <summary file>...   Columns from the 19 Nov campaign (mx-formats) where the same point was run.
+'*' marks a run that lost positive definiteness; GEMMs are DP/SP/HP/low of the new run.
+problem         N    NB accuracy mode    |             pr15_mxfp8 | campaign:    no low   FP8 tile  FP8 unsc.  MXFP8 OCP | GEMMs DP/SP/HP/low of pr15_mxfp8
+3D exp      65536  1024 1.0e-2   offline |              9.84e-05  |                   -          -          -          -  | 0/0/23285/18379
+3D exp      65536  1024 1.0e-2   online  |              3.27e-04  |                   -          -          -          -  | 0/0/3285/38379
+3D exp      65536  1024 1.0e-3   offline |              1.05e-05  |                   -          -          -          -  | 0/4739/31625/5300
+3D exp      65536  1024 1.0e-3   online  |              4.77e-05  |                   -          -          -          -  | 0/182/10415/31067
+3D exp      65536  1024 1.0e-4   offline |              1.07e-06  |                   -          -          -          -  | 0/19921/21267/476
+3D exp      65536  1024 1.0e-4   online  |              5.88e-06  |                   -          -          -          -  | 0/2692/17666/21306
+3D exp      65536  1024 1.0e-5   offline |              3.17e-07  |                   -          -          -          -  | 0/35278/6386/0
+3D exp      65536  1024 1.0e-5   online  |              7.20e-07  |                   -          -          -          -  | 0/9579/19144/12941
+3D exp      65536  1024 1.0e-6   offline |              2.79e-07  |                   -          -          -          -  | 0/40979/685/0
+3D exp      65536  1024 1.0e-6   online  |              3.17e-07  |                   -          -          -          -  | 0/19331/15167/7166
+3D exp      65536  2048 1.0e-2   offline |              9.88e-05  |                   -          -          -          -  | 0/0/3368/1592
+3D exp      65536  2048 1.0e-2   online  |              2.62e-04  |                   -          -          -          -  | 0/0/1021/3939
+3D exp      65536  2048 1.0e-3   offline |              1.09e-05  |                   -          -          -          -  | 0/360/4426/174
+3D exp      65536  2048 1.0e-4   offline |              1.00e-06  |                   -          -          -          -  | 0/3184/1776/0
+3D exp      65536  2048 1.0e-3   online  |              3.10e-05  |                   -          -          -          -  | 0/56/2507/2397
+3D exp      65536  2048 1.0e-4   online  |              3.46e-06  |                   -          -          -          -  | 0/875/2988/1097
+3D exp      65536  2048 1.0e-5   offline |              5.12e-07  |                   -          -          -          -  | 0/4682/278/0
+3D exp      65536  2048 1.0e-6   offline |              5.03e-07  |                   -          -          -          -  | 0/4946/14/0
+3D exp      65536  2048 1.0e-5   online  |              6.37e-07  |                   -          -          -          -  | 0/2406/2104/450
+3D exp      65536  2048 1.0e-6   online  |              5.10e-07  |                   -          -          -          -  | 0/3757/1032/171
+3D exp      65536   512 1.0e-2   offline |              9.22e-05  |                   -          -          -          -  | 0/0/175795/165581
+3D exp      65536   512 1.0e-3   offline |              1.08e-05  |                   -          -          -          -  | 0/37669/246330/57377
+3D exp      65536   512 1.0e-2   online  |              4.31e-04  |                   -          -          -          -  | 0/0/12323/329053
+3D exp      65536   512 1.0e-3   online  |              7.37e-05  |                   -          -          -          -  | 0/482/48275/292619
+3D exp      65536   512 1.0e-4   offline |              9.86e-07  |                   -          -          -          -  | 0/155033/179324/7019
+3D exp      65536   512 1.0e-5   offline |              2.88e-07  |                   -          -          -          -  | 0/276014/65247/115
+3D exp      65536   512 1.0e-4   online  |              9.83e-06  |                   -          -          -          -  | 0/10149/103117/228110
+3D exp      65536   512 1.0e-5   online  |              1.15e-06  |                   -          -          -          -  | 0/43428/142380/155568
+3D exp      65536   512 1.0e-6   offline |              2.38e-07  |                   -          -          -          -  | 0/331692/9684/0
+3D exp      65536   512 1.0e-6   online  |              2.93e-07  |                   -          -          -          -  | 0/105426/140337/95613

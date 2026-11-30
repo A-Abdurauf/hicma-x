@@ -1,0 +1,40 @@
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 offline pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 offline pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 offline pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 online pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 online pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 online pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-2 online pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 offline pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 offline pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 offline pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 online pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 online pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 online pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-3 online pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 offline pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 offline pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 offline pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 online pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 online pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 online pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-4 online pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 offline pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 offline pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 offline pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 online pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 online pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 online pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-5 online pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 offline pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 offline pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 offline pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 online pr15_fp8
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 online pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 online pr15_fp8_unscaled --fp8_scaling 0
+hicma-x-pr15/build-gsl k4_65536_1024 1.0e-6 online pr15_nvfp4 --mx_format nvfp4
