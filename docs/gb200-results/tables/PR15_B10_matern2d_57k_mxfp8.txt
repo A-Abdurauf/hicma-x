@@ -1,3 +1,7 @@
+# 2D Matern (sigma 1, beta 0.1, nu 0.5), N = 57,344: PR 15 with --mx_format mxfp8 (no-saturation scale rule), 30 runs, none lost positive definiteness.
+# Against the 19 Nov runs of mx-formats at the same points: PR MXFP8 / per-tile FP8 = 0.999 to 1.001 (26 points).
+# OCP-rule MXFP8 / PR MXFP8: 2.8-2.9 at 1e-2, 1.9-2.9 at 1e-3, 1.1-1.6 (OFFLINE) and 2.1-2.8 (ONLINE) at 1e-4, 1.0 (OFFLINE) and 1.4-2.6 (ONLINE) at 1e-5, 1.0-1.1 at 1e-6.
+# (The message of commit 30048fd says '2 to 3 times at 1e-2 to 1e-4'; that holds at 1e-2, 1e-3 and ONLINE 1e-4 only.)
 Relative error ||A - L L^T|| / ||A|| of the accuracy points of PR 15 on GB200 (native block-scaled GEMMs).
 usage: acc_table.py <summary file>...   Columns from the 19 Nov campaign (mx-formats) where the same point was run.
 '*' marks a run that lost positive definiteness; GEMMs are DP/SP/HP/low of the new run.

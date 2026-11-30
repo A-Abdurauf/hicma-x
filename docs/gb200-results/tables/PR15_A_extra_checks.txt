@@ -1,0 +1,42 @@
+# Extra checks of PR 15 on GB200, 29 Nov 2026 (scripts/pr15/A9.sh, A9.list, A9c-f)
+## kind 9, --mx_format with --fp8 0, upstream residuals of the same options (k4 = 3D exponential, k8 = 2D Matern)
+k4_32768_1024_1.0e-4_offline_pr15_k9_fp8     residual=9.488274e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.29308   Tflops=40.021485  CORRECT  DENSE_FP8 GEMMs: format= fp8_e4m3_tile_s
+k4_32768_1024_1.0e-4_offline_pr15_k9_nofp8   residual=9.236575e-07 info=0      DP/SP/HP/low=0/2596/2364/0          potrf_s=0.27936   Tflops=41.984639  CORRECT  -                            wall_s=60  
+k4_32768_1024_1.0e-4_offline_pr15_k9_mxfp8   residual=9.489081e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.29309   Tflops=40.018099  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtM
+k4_32768_1024_1.0e-4_offline_pr15_k9_nvfp4   residual=9.236575e-07 info=0      DP/SP/HP/low=0/2596/2364/0          potrf_s=0.30636   Tflops=38.284930  CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtM
+k4_32768_1024_1.0e-4_offline_ref_k9_fp8      residual=9.488274e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.32053   Tflops=36.592257  CORRECT  native:cublasLtMatmul        wall_s=55  
+k4_32768_1024_1.0e-4_offline_main_k9_fp8     residual=9.488274e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.31087   Tflops=37.729846  CORRECT  -                            wall_s=60  
+k4_32768_1024_1.0e-4_offline_ref_k9_mxfp8ns  residual=9.489081e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.30733   Tflops=38.163454  CORRECT  native:cublasLtMatmul        wall_s=60  
+k4_32768_1024_1.0e-4_offline_ref_k9_nvfp4    residual=9.236575e-07 info=0      DP/SP/HP/low=0/2596/2364/0          potrf_s=0.30038   Tflops=39.046730  CORRECT  native:cublasLtMatmul        wall_s=61  
+k4_32768_1024_1.0e-4_offline_pr15_nvfp4_nofp8 residual=9.079947e-07 info=0      DP/SP/HP/low=0/2596/2364/0          potrf_s=0.32483   Tflops=36.108287  CORRECT  -                            wall_s=54 
+k4_32768_1024_1.0e-4_online_main_fp8         residual=4.022056e-06 info=0      DP/SP/HP/low=0/455/2280/2225        potrf_s=0.39864   Tflops=29.421903  CORRECT  -                            wall_s=51  
+k4_32768_1024_1.0e-4_online_pr15_nvfp4_nofp8 residual=2.237484e-06 info=0      DP/SP/HP/low=0/455/4505/0           potrf_s=0.37136   Tflops=31.583942  CORRECT  -                            wall_s=60  
+k4_32768_1024_1.0e-4_offline_main_fp8        residual=9.333430e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.30106   Tflops=38.958384  CORRECT  -                            wall_s=57  
+k8_40960_2048_1.0e-4_online_main_fp8         residual=3.226801e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.33707   Tflops=67.961797  CORRECT  -                            wall_s=136 
+k8_40960_2048_1.0e-4_online_main_nofp8       residual=1.820327e-06 info=0      DP/SP/HP/low=0/134/1006/0           potrf_s=0.31594   Tflops=72.507641  CORRECT  -                            wall_s=149 
+k8_40960_2048_1.0e-4_offline_main_nofp8      residual=6.930870e-07 info=0      DP/SP/HP/low=0/698/442/0            potrf_s=0.44891   Tflops=51.029597  CORRECT  -                            wall_s=148 
+k8_40960_2048_1.0e-4_offline_main_fp8        residual=6.954092e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.46368   Tflops=49.404485  CORRECT  -                            wall_s=140 
+k8_40960_2048_1.0e-4_online_pr15_fp8         residual=3.226801e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.29983   Tflops=76.403626  CORRECT  DENSE_FP8 GEMMs: format= fp8_e4m3_tile_s
+k8_40960_2048_1.0e-4_online_pr15_mxfp8       residual=3.225229e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.29685   Tflops=77.169097  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtM
+k8_40960_2048_1.0e-4_offline_pr15_mxfp8      residual=6.953769e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.43721   Tflops=52.395677  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtM
+k8_40960_2048_1.0e-4_offline_pr15_fp8        residual=6.954092e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.42956   Tflops=53.328681  CORRECT  DENSE_FP8 GEMMs: format= fp8_e4m3_tile_s
+## 4 GPUs (same residuals and GEMM counts as 1 GPU)
+k4_32768_1024_1.0e-4_offline_pr15_g4_fp8     residual=9.333430e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.18657   Tflops=62.866378  CORRECT  DENSE_FP8 GEMMs: format= fp8_e4m3_tile_s
+k4_32768_1024_1.0e-4_online_pr15_g4_fp8      residual=4.022056e-06 info=0      DP/SP/HP/low=0/455/2280/2225        potrf_s=0.23557   Tflops=49.790961  CORRECT  DENSE_FP8 GEMMs: format= fp8_e4m3_tile_s
+k4_32768_1024_1.0e-4_offline_pr15_g4_mxfp8   residual=9.333838e-07 info=0      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.20279   Tflops=57.839879  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtM
+k4_32768_1024_1.0e-4_online_pr15_g4_mxfp8    residual=4.022344e-06 info=0      DP/SP/HP/low=0/455/2280/2225        potrf_s=0.21601   Tflops=54.299576  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtM
+k4_32768_1024_1.0e-4_offline_pr15_g4_nvfp4   residual=9.079947e-07 info=0      DP/SP/HP/low=0/2596/2364/0          potrf_s=0.19709   Tflops=59.512214  CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtM
+k4_32768_1024_1.0e-4_online_pr15_g4_nvfp4    residual=4.152788e-06 info=0      DP/SP/HP/low=0/455/2872/1633        potrf_s=0.22995   Tflops=51.007234  CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtM
+## --nruns 2: the second factorization works on the factor of the first, on upstream too (not a test)
+k4_32768_1024_1.0e-4_offline_main_nruns2_nofp8 residual=9.516688e+01 info=5      DP/SP/HP/low=0/2596/2364/0          potrf_s=0.23266   Tflops=50.412028  suspicious -                            wall_s=
+k4_32768_1024_1.0e-4_offline_main_nruns2_fp8 residual=9.516688e+01 info=5      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.23249   Tflops=50.446975  suspicious -                            wall_s=63
+k4_32768_1024_1.0e-4_offline_pr15_nruns2_fp8 residual=9.516688e+01 info=5      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.23152   Tflops=50.660025  suspicious DENSE_FP8 GEMMs: format= fp8_e4m3_tile
+k4_32768_1024_1.0e-4_online_main_nruns2_fp8  residual=9.516688e+01 info=5      DP/SP/HP/low=4960/0/0/0             potrf_s=0.55145   Tflops=31.098875  suspicious -                            wall_s=66
+k4_32768_1024_1.0e-4_offline_pr15_nruns2_mxfp8 residual=9.516688e+01 info=5      DP/SP/HP/low=0/2596/2312/52         potrf_s=0.25979   Tflops=45.147372  suspicious DENSE_FP8 GEMMs: format= mxfp8:cubla
+k4_32768_1024_1.0e-4_online_pr15_nruns2_mxfp8 residual=9.516688e+01 info=5      DP/SP/HP/low=4960/0/0/0             potrf_s=0.59224   Tflops=27.054169  suspicious DENSE_FP8 GEMMs: format= mxfp8:cublas
+## two MPI ranks on one node, 2 GPUs each: segmentation fault in the first sends on upstream main and on the PR alike (vader BTL), a hang with the TCP BTL; CPU-only two-rank runs and one rank with 2 GPUs are correct
+main_cpu_vader: Factorization is CORRECT exit code 0 result_accuracy= 1.169606e-07 
+main_cpu_tcp: Factorization is CORRECT exit code 0 result_accuracy= 1.169606e-07 
+main_gpu_tcp: exit code 124 mca_btl_tcp 
+pr15_gpu_tcp_mxfp8: exit code 124 mca_btl_tcp 
+main_np1_gpu: Factorization is CORRECT exit code 0 result_accuracy= 1.257457e-06 

@@ -1,0 +1,34 @@
+B14: time a GEMM task holds its GPU stream (casts or encodes of A and B, then the GEMM), by precision tier,
+upstream main against PR 15. N = 143,360, NB = 2048, decisions before the factorization (kind 8), one GB200 of
+gb200-016 at 1965 MHz, both builds with PRINT_KERNEL_TIME, one run at a time. Mean / median in us over the GEMMs
+of the tier, averaged over 2 runs. Stream times include the overlap with the kernels of the other streams: they
+are what a tier costs inside a run, not the kernel alone. Tflop/s of these instrumented runs are lower bounds.
+problem    acc     build     low tier               Tflop/s | FP32 GEMMs: mean / med | FP16 GEMMs: mean / med |  low GEMMs: mean / med
+3D sq-exp  1.0e-2  upstream  none (--fp8 0)           234.5 |                      - |    54740:   150 /  154 |                      -
+3D sq-exp  1.0e-2  PR 15     none (--fp8 0)           270.9 |                      - |    54740:    65 /   52 |                      -
+3D sq-exp  1.0e-2  upstream  FP8 scaled per tile      155.4 |                      - |    21392:   170 /  173 |    33348:   391 /  408
+3D sq-exp  1.0e-2  PR 15     FP8 scaled per tile      245.5 |                      - |    21392:    62 /   48 |    33348:   104 /   87
+3D sq-exp  1.0e-2  PR 15     MXFP8                    279.5 |                      - |    21392:    68 /   52 |    33348:    58 /   44
+3D sq-exp  1.0e-2  PR 15     NVFP4                    245.6 |                      - |    24697:    62 /   49 |    30043:    99 /   80
+
+3D sq-exp  1.0e-4  upstream  none (--fp8 0)           111.0 |    20415:   471 /  363 |    34325:   417 /  391 |                      -
+3D sq-exp  1.0e-4  PR 15     none (--fp8 0)           120.5 |    20415:   485 /  374 |    34325:   309 /  308 |                      -
+3D sq-exp  1.0e-4  upstream  FP8 scaled per tile       98.7 |    20415:   458 /  375 |    18166:   374 /  328 |    16159:   790 /  695
+3D sq-exp  1.0e-4  PR 15     FP8 scaled per tile      117.8 |    20415:   461 /  352 |    18166:   260 /  255 |    16159:   473 /  386
+3D sq-exp  1.0e-4  PR 15     MXFP8                    120.4 |    20415:   485 /  372 |    18166:   319 /  311 |    16159:   293 /  298
+3D sq-exp  1.0e-4  PR 15     NVFP4                    118.1 |    20415:   454 /  351 |    20125:   260 /  248 |    14200:   483 /  388
+
+2D Matern  1.0e-2  upstream  none (--fp8 0)           234.0 |                      - |    54740:   148 /  142 |                      -
+2D Matern  1.0e-2  PR 15     none (--fp8 0)           273.8 |                      - |    54740:    64 /   51 |                      -
+2D Matern  1.0e-2  upstream  FP8 scaled per tile      169.3 |                      - |    29846:   167 /  169 |    24894:   386 /  404
+2D Matern  1.0e-2  PR 15     FP8 scaled per tile      248.6 |                      - |    29846:    62 /   49 |    24894:   104 /   86
+2D Matern  1.0e-2  PR 15     MXFP8                    275.5 |                      - |    29846:    68 /   52 |    24894:    58 /   45
+2D Matern  1.0e-2  PR 15     NVFP4                    248.2 |                      - |    40805:    63 /   50 |    13935:    99 /   82
+
+2D Matern  1.0e-4  upstream  none (--fp8 0)            93.3 |    27645:   520 /  538 |    27095:   486 /  404 |                      -
+2D Matern  1.0e-4  PR 15     none (--fp8 0)            98.4 |    27645:   558 /  560 |    27095:   429 /  331 |                      -
+2D Matern  1.0e-4  upstream  FP8 scaled per tile       92.7 |    27645:   532 /  550 |    25992:   527 /  430 |     1103:  1104 / 1034
+2D Matern  1.0e-4  PR 15     FP8 scaled per tile       98.3 |    27645:   547 /  554 |    25992:   417 /  328 |     1103:   822 /  676
+2D Matern  1.0e-4  PR 15     MXFP8                     98.3 |    27645:   546 /  554 |    25992:   410 /  327 |     1103:   371 /  325
+2D Matern  1.0e-4  PR 15     NVFP4                     98.1 |    27645:   535 /  545 |    26880:   380 /  320 |      215:   825 /  652
+
