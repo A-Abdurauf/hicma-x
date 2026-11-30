@@ -115,3 +115,15 @@ MX cache, device 0: 2344 encodes, 64352 reuses, 0 without memory, 9.44 GB in 10 
 MX cache, device 0: 2354 encodes, 87200 reuses, 0 without memory, 9.48 GB in 10 chunk(s)
 MX cache, device 0: 2385 encodes, 101631 reuses, 0 without memory, 9.61 GB in 10 chunk(s)
 MX cache, device 0: 711 encodes, 1495 reuses, 0 without memory, 2.86 GB in 10 chunk(s)
+
+## 7. Encode once per tile at tight accuracy: N = 143,360, MXFP8, Tflop/s, 2 runs each, 4 runs at once (2D Matern on gb200-016, 3D on gb200-009).
+   'MXFP8 95 %' is the PR as it is; '85 %' the same with PaRSEC at 85 % of the GPU memory (what the cache needs); 'once' adds HICMA_MX_CACHE=1.
+problem          acc     mode     GEMMs DP/SP/HP/low       |  no low tier |   MXFP8 95 % |   MXFP8 85 % |   once, 85 % | once vs MXFP8 95 %, 85 % alone
+k8_143360_2048   1.0e-6  offline  0/52965/1775/0           |    60.1/60.1 |    60.1/60.1 |    60.0/60.1 |    60.0/60.1 |  -0.1%   -0.1%
+k8_143360_2048   1.0e-6  online   0/19293/22572/12875      |  125.4/125.6 |  125.7/125.9 |  125.6/125.7 |  127.2/127.1 |  +1.1%   -0.1%
+k8_143360_2048   1.0e-8  offline  29514/25226/0/0          |    44.2/44.2 |    44.2/44.2 |    44.2/44.2 |    44.2/44.2 |  -0.0%   -0.0%
+k8_143360_2048   1.0e-8  online   2628/38360/10785/2967    |    67.1/67.3 |    67.3/67.2 |    67.3/67.1 |    67.4/67.4 |  +0.2%   -0.0%
+3d143k           1.0e-6  offline  0/38293/7917/8530        |    77.8/77.9 |    77.7/77.8 |    77.8/77.7 |    78.1/78.1 |  +0.4%   -0.0%
+3d143k           1.0e-6  online   0/16115/15483/23142      |  140.0/140.0 |  140.3/140.6 |  140.8/140.0 |  143.7/143.3 |  +2.1%   -0.1%
+3d143k           1.0e-8  offline  21279/24659/5021/3781    |    52.9/52.9 |    52.9/52.9 |    52.9/52.9 |    53.0/53.0 |  +0.2%   +0.0%
+3d143k           1.0e-8  online   3742/27115/11743/12140   |    76.6/76.4 |    76.4/76.6 |    76.4/76.7 |    77.2/76.9 |  +0.7%   +0.0%
