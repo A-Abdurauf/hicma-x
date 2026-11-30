@@ -49,6 +49,15 @@ for l in sect(2).split("(first attempt")[0].split("\n"):
 for l in sect(9).split("\n"):
     m = re.match(r"2D Matern\s+(1\.0e-\d)\s+(offline|online)\s+\S+\s+\|\s*(\S+)\s+\|", l)
     if m: PERGEMM["nv"][(ACC(m.group(1)), m.group(2).upper())] = mean(m.group(3))
+# one GPU, tile size (section 12): variant -> acc -> {1024, 2048, 4096: Tflop/s}; relative errors at N = 40,960 from the residual lines
+TILE = collections.defaultdict(dict)
+for l in sect(12).split("\n"):
+    m = re.match(r"(1\.0e-\d)\s+(.*?)\s+\|\s*([0-9.]+)\s+\|\s*([0-9.]+)\s+\|\s*([0-9.]+)\s+\|", l)
+    if m: TILE[m.group(2).strip()][ACC(m.group(1))] = {1024: float(m.group(3)), 2048: float(m.group(4)), 4096: float(m.group(5))}
+TILE_ERR = {}
+for l in open(T + "CAST_tile_size_residuals_40k_lines.txt"):
+    m = re.match(r"k8_40960_(\d+)_(1\.0e-\d)_online_nbr_(no|mx)_\S+\s+residual=(\S+)", l)
+    if m: TILE_ERR[(m.group(3), ACC(m.group(2)), int(m.group(1)))] = float(m.group(4))
 # 18 November (1200 MHz): one to four GPUs at N = 143,360, 3D squared exponential
 SCAL = {}
 for f, who in (("SC_scaling.txt", "branch"), ("SM_scaling_main.txt", "upstream")):
@@ -61,7 +70,8 @@ for c, low, ini, now, g, e in GAINS:
 # eight GPUs (30 November): key without the repeat suffix -> list of Tflop/s
 G8 = collections.defaultdict(list)
 for l in open(T + "G8_lines.txt"):
-    if l.startswith("k8_"): G8[re.sub(r"_r\d$", "", l.split()[0])].append(float(re.search(r"Tflops=([0-9.]+)", l).group(1)))
+    m = re.search(r"Tflops=([0-9.]+)", l)                      # a run that crashed has "Tflops=-"
+    if l.startswith("k8_") and m: G8[re.sub(r"_r\d$", "", l.split()[0])].append(float(m.group(1)))
 def g8(mode, tag, n=286720):
     v = G8["k8_%d_2048_1.0e-4_%s_%s" % (n, mode, tag)]
     return sum(v) / len(v) if v else None

@@ -4,7 +4,7 @@ import os, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from data import ONE, FOUR3D, FOUR2D, CACHE, PERGEMM, g8
+from data import ONE, FOUR3D, FOUR2D, CACHE, PERGEMM, TILE, g8
 HERE = os.path.dirname(os.path.abspath(__file__))
 SURF, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#9cc3ee"]
@@ -99,6 +99,13 @@ bars("fig5_four2d.png", "Four GB200, N = 286,720, 2D Matérn (1, 0.1, 0.5): upst
      [("up_no", UP, "upstream, no low tier"), ("up_fp8", 5, "upstream, FP8 per tile"), ("pr_no", PR, "pull request 15, no low tier"),
       ("pr_hp", EX, "experiment: no low tier, FP16 copy kept"), ("pr_mx", NV, "pull request 15, MXFP8"), ("mx_both", 4, "experiment: MXFP8, codes and FP16 copy kept")],
      "One run at a time on the 4 GPUs of a node, tile 2,048, 30 November; x axis: requested accuracy. The copies are an experiment patch, not in the pull request.")
+
+def tile(v): return {str(nb): [TILE[v][a][nb] for a in A3] for nb in (1024, 2048, 4096)}
+bars("fig7_tile.png", "One GB200, N = 143,360, 2D Matérn, ONLINE: Tflop/s for three tile sizes",
+     [("FP64/FP32/FP16", tile("no low tier")), ("+ MXFP8", tile("MXFP8 as in the PR"))], A3,
+     [("1024", UP, "tile 1,024 (140 x 140 tiles)"), ("2048", PR, "tile 2,048 (70 x 70 tiles)"), ("4096", EX, "tile 4,096 (35 x 35 tiles)")],
+     "Pull request 15, cast in every GEMM, one run each, 30 November; x axis: requested accuracy. The percentage on the green bar is tile 4,096 against tile 2,048.",
+     gain=("2048", "4096"))
 
 def pair(ci, m, a, b): return (ci, m, [a, b])
 F = lambda k, m: FOUR2D[("1e-4", m)][k]

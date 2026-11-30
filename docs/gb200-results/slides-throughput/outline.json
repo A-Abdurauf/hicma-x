@@ -93,6 +93,14 @@
    "notes": "Per 2,048 x 2,048 tile: 8 MiB for the FP16 copy, 4.125 MiB for MXFP8 codes and scales, 2.25 MiB for NVFP4, against 16 MiB for the stored FP32 tile. On four GPUs a tile is kept on every GPU that reads it, 2.9 on average. The experiment keeps every copy to the end; a tile of column k is read only by the updates of step k, so freeing after the panel should leave one or two panels alive (about 1.7 GiB per panel at N = 286,720). That is an estimate: eviction is not implemented."
   },
   {
+   "layout": "Figure",
+   "title": "Tile size 2,048 is the fastest",
+   "topic": "Tile size",
+   "image": "fig7_tile.png",
+   "caption": "**Figure 3**  Relative error at N = 40,960, 1e-8, no low tier: 5.9e-08, 7.5e-08 and 2.4e-07 for tiles 1,024, 2,048 and 4,096.",
+   "notes": "Tile 1,024 gives four times as many tiles and eight times as many GEMMs of an eighth of the work: the casts and the task overhead weigh more, and it is 21 to 78 percent slower. Tile 4,096 is 4 to 16 percent slower and less accurate at tight accuracy, the sums of an FP32 GEMM being twice as long: at 1e-6 the relative error at N = 40,960 is 2.7e-07, 4.9e-07 and 9.1e-07; at 1e-4 2.2e-06, 1.8e-06 and 1.9e-06. Tile 8,192 was not run because 4,096 did not gain. The same holds with the FP16 copy and with MXFP8 codes kept per tile."
+  },
+  {
    "layout": "Two content",
    "title": "What did not raise throughput",
    "topic": "Negative results",
@@ -105,14 +113,14 @@
     ]
    },
    "right": {
-    "subhead": "Tiles and formats",
+    "subhead": "Formats",
     "bullets": [
-     "Tile 4,096: 4 to 16% slower",
-     "Tile 1,024: 21 to 78% slower",
-     "NVFP4 below MXFP8 on four and eight GPUs"
+     "NVFP4 below MXFP8 on one, four and eight GPUs",
+     "MXFP4 level with MXFP8 on one GPU",
+     "A 4-bit kernel does not help: the encodes dominate"
     ]
    },
-   "notes": "Both operands in one launch or on two streams give nothing once 4 to 8 PaRSEC streams submit. The MXFP8 encoder already has no division; an integer-only one and the cuda_fp8.h conversion give the same bits, slower. Tile sizes: 2D Matern, N = 143,360, ONLINE, one GPU at 1e-4, 1e-6 and 1e-8; tile 4,096 is also less accurate at tight accuracy."
+   "notes": "Both operands in one launch or on two streams give nothing once 4 to 8 PaRSEC streams submit. The MXFP8 encoder already has no division; an integer-only one and the cuda_fp8.h conversion give the same bits, slower. MXFP4 (branch mx-formats, CUTLASS kernel, 30 November): 270 to 349 Tflop/s where MXFP8 gives 277 to 348, at 1e-2 and 1e-4 on one GPU; at tile 2,048 its kernel takes 13 microseconds against 11 for MXFP8 through cuBLASLt, and the two encodes about 28."
   },
   {
    "layout": "Section",
@@ -123,7 +131,7 @@
    "title": "Four GPUs on the 3D squared exponential",
    "topic": "3D problem",
    "image": "fig4_four3d.png",
-   "caption": "**Figure 3**  N = 286,720. Pull request over upstream: 1.02 to 1.12 without a low tier, 1.06 to 1.32 with FP8 per tile.",
+   "caption": "**Figure 4**  N = 286,720. Pull request over upstream: 1.02 to 1.12 without a low tier, 1.06 to 1.32 with FP8 per tile.",
    "notes": "140 by 140 tiles, 447,580 GEMMs. One run at a time on a node with all 144 cores; every node first ran the same reference (605 to 612 Tflop/s over six nodes). Relative errors of the same options at N = 40,960: 1.3e-06 to 3.0e-06 at 1e-4, 2.8e-07 to 7.2e-07 at 1e-6, 1.3e-08 to 1.8e-08 at 1e-8."
   },
   {
@@ -131,7 +139,7 @@
    "title": "Four GPUs on 2D Matérn, with tile copies",
    "topic": "2D Matérn",
    "image": "fig5_four2d.png",
-   "caption": "**Figure 4**  N = 286,720, 1e-4 ONLINE: upstream 762, pull request 774, with the FP16 copy 813, MXFP8 with both copies 850 Tflop/s.",
+   "caption": "**Figure 5**  N = 286,720, 1e-4 ONLINE: upstream 762, pull request 774, with the FP16 copy 813, MXFP8 with both copies 850 Tflop/s.",
    "notes": "Six bars per accuracy: upstream without a low tier and with FP8 per tile, the pull request without a low tier and with MXFP8, and the two experiment variants with copies. The copies help ONLINE at 1e-4 and 1e-6 (plus 3 to 10 percent) and do nothing OFFLINE at 1e-6 and 1e-8, where almost no GEMM runs below FP32."
   },
   {
@@ -152,7 +160,7 @@
    "title": "Four against eight GPUs at 1e-4",
    "topic": "Scaling",
    "image": "fig6_eight.png",
-   "caption": "**Figure 5**  Eight over four GPUs, pull request without a low tier: 1.94 OFFLINE, 1.61 ONLINE. Same relative error as one rank.",
+   "caption": "**Figure 6**  Eight over four GPUs, pull request without a low tier: 1.94 OFFLINE, 1.61 ONLINE. Same relative error as one rank.",
    "notes": "Four GPUs split two and two over the nodes gave 799 Tflop/s ONLINE, more than four GPUs in one node (718 and 740): the network is not the limit, one process driving four GPUs is. Relative errors of two ranks and one rank have the same digits in 12 of 12 pairs at N = 32,768 to 57,344, for example 3.70e-06 with MXFP8 ONLINE and 2.05e-06 without a low tier at N = 57,344."
   },
   {

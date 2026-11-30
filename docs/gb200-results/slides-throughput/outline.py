@@ -1,7 +1,7 @@
 # Writes outline.json (for accl_deck.py build) and gains_online.txt / gains_offline.txt (the tables drawn by draw.py). Every number comes from data.py.
 # Only runs at the full GPU clock (1,965 MHz, 29 November to the early morning of 30 November) are on the slides.
 import json, os
-from data import ONE, ONE_ERR, FOUR3D, FOUR2D, CACHE, PERGEMM, G8, g8
+from data import ONE, ONE_ERR, FOUR3D, FOUR2D, CACHE, PERGEMM, TILE, TILE_ERR, G8, g8
 HERE = os.path.dirname(os.path.abspath(__file__))
 def rng(t, a, b):
     r = [v[a] / v[b] for v in t.values() if v.get(a) and v.get(b)]
@@ -55,23 +55,26 @@ S = [
  dict(layout="Key result", topic="Copies", figure=f"+{100 * (c11 / c00 - 1):.0f}%", statement=f"with MXFP8 codes and FP16 copies kept per tile, 1e-2 OFFLINE: {c00:.0f} to {c11:.0f} Tflop/s",
       caption=f"Against FP16 alone as in the pull request. Against MXFP8 cast in every GEMM ({PERGEMM['mx'][c]:.0f}): +{100 * (c11 / PERGEMM['mx'][c] - 1):.0f}%. Costs GPU memory: 25 GiB of copies for a 39 GiB matrix on one GPU, 252 GiB for 158 GiB on four.",
       notes="Per 2,048 x 2,048 tile: 8 MiB for the FP16 copy, 4.125 MiB for MXFP8 codes and scales, 2.25 MiB for NVFP4, against 16 MiB for the stored FP32 tile. On four GPUs a tile is kept on every GPU that reads it, 2.9 on average. The experiment keeps every copy to the end; a tile of column k is read only by the updates of step k, so freeing after the panel should leave one or two panels alive (about 1.7 GiB per panel at N = 286,720). That is an estimate: eviction is not implemented."),
+ dict(layout="Figure", title="Tile size 2,048 is the fastest", topic="Tile size", image="fig7_tile.png",
+      caption=f"**Figure 3**  Relative error at N = 40,960, 1e-8, no low tier: {TILE_ERR[('no', '1e-8', 1024)]:.1e}, {TILE_ERR[('no', '1e-8', 2048)]:.1e} and {TILE_ERR[('no', '1e-8', 4096)]:.1e} for tiles 1,024, 2,048 and 4,096.",
+      notes=f"Tile 1,024 gives four times as many tiles and eight times as many GEMMs of an eighth of the work: the casts and the task overhead weigh more, and it is 21 to 78 percent slower. Tile 4,096 is 4 to 16 percent slower and less accurate at tight accuracy, the sums of an FP32 GEMM being twice as long: at 1e-6 the relative error at N = 40,960 is {TILE_ERR[('no', '1e-6', 1024)]:.1e}, {TILE_ERR[('no', '1e-6', 2048)]:.1e} and {TILE_ERR[('no', '1e-6', 4096)]:.1e}; at 1e-4 {TILE_ERR[('no', '1e-4', 1024)]:.1e}, {TILE_ERR[('no', '1e-4', 2048)]:.1e} and {TILE_ERR[('no', '1e-4', 4096)]:.1e}. Tile 8,192 was not run because 4,096 did not gain. The same holds with the FP16 copy and with MXFP8 codes kept per tile."),
  dict(layout="Two content", title="What did not raise throughput", topic="Negative results",
       left=dict(subhead="Casts", bullets=["Both operands in one launch: no gain", "Integer-only encoder: 2 times slower", "CUDA's FP8 conversion: 1.3 to 1.7 times slower"]),
-      right=dict(subhead="Tiles and formats", bullets=["Tile 4,096: 4 to 16% slower", "Tile 1,024: 21 to 78% slower", "NVFP4 below MXFP8 on four and eight GPUs"]),
-      notes="Both operands in one launch or on two streams give nothing once 4 to 8 PaRSEC streams submit. The MXFP8 encoder already has no division; an integer-only one and the cuda_fp8.h conversion give the same bits, slower. Tile sizes: 2D Matern, N = 143,360, ONLINE, one GPU at 1e-4, 1e-6 and 1e-8; tile 4,096 is also less accurate at tight accuracy."),
+      right=dict(subhead="Formats", bullets=["NVFP4 below MXFP8 on one, four and eight GPUs", "MXFP4 level with MXFP8 on one GPU", "A 4-bit kernel does not help: the encodes dominate"]),
+      notes="Both operands in one launch or on two streams give nothing once 4 to 8 PaRSEC streams submit. The MXFP8 encoder already has no division; an integer-only one and the cuda_fp8.h conversion give the same bits, slower. MXFP4 (branch mx-formats, CUTLASS kernel, 30 November): 270 to 349 Tflop/s where MXFP8 gives 277 to 348, at 1e-2 and 1e-4 on one GPU; at tile 2,048 its kernel takes 13 microseconds against 11 for MXFP8 through cuBLASLt, and the two encodes about 28."),
  dict(layout="Section", title="Four GPUs"),
  dict(layout="Figure", title="Four GPUs on the 3D squared exponential", topic="3D problem", image="fig4_four3d.png",
-      caption=f"**Figure 3**  N = 286,720. Pull request over upstream: {rng(FOUR3D, 'pr_no', 'up_no')} without a low tier, {rng(FOUR3D, 'pr_fp8', 'up_fp8')} with FP8 per tile.",
+      caption=f"**Figure 4**  N = 286,720. Pull request over upstream: {rng(FOUR3D, 'pr_no', 'up_no')} without a low tier, {rng(FOUR3D, 'pr_fp8', 'up_fp8')} with FP8 per tile.",
       notes="140 by 140 tiles, 447,580 GEMMs. One run at a time on a node with all 144 cores; every node first ran the same reference (605 to 612 Tflop/s over six nodes). Relative errors of the same options at N = 40,960: 1.3e-06 to 3.0e-06 at 1e-4, 2.8e-07 to 7.2e-07 at 1e-6, 1.3e-08 to 1.8e-08 at 1e-8."),
  dict(layout="Figure", title="Four GPUs on 2D Matérn, with tile copies", topic="2D Matérn", image="fig5_four2d.png",
-      caption=f"**Figure 4**  N = 286,720, 1e-4 ONLINE: upstream {m4['up_no']:.0f}, pull request {m4['pr_no']:.0f}, with the FP16 copy {m4['pr_hp']:.0f}, MXFP8 with both copies {m4['mx_both']:.0f} Tflop/s.",
+      caption=f"**Figure 5**  N = 286,720, 1e-4 ONLINE: upstream {m4['up_no']:.0f}, pull request {m4['pr_no']:.0f}, with the FP16 copy {m4['pr_hp']:.0f}, MXFP8 with both copies {m4['mx_both']:.0f} Tflop/s.",
       notes="Six bars per accuracy: upstream without a low tier and with FP8 per tile, the pull request without a low tier and with MXFP8, and the two experiment variants with copies. The copies help ONLINE at 1e-4 and 1e-6 (plus 3 to 10 percent) and do nothing OFFLINE at 1e-6 and 1e-8, where almost no GEMM runs below FP32."),
  dict(layout="Section", title="Eight GPUs"),
  dict(layout="Key result", mode="dark", topic="Peak", figure=f"{pr8:,.0f}", statement="Tflop/s on eight GB200: pull request 15, ONLINE at 1e-4, N = 286,720",
       caption=f"2D Matérn, no low tier, mean of three runs ({min(runs8):,.0f} to {max(runs8):,.0f}). With MXFP8: {g8('online', 'g8_n2_mxfp8'):,.0f}. Four GPUs in the same job: {pr4:.0f}. Upstream on eight: {up8:,.0f}. Relative error not measured at this size.",
       notes="Two nodes, gb200-001 and gb200-002, one MPI rank with four GPUs and 144 cores each. Upstream with its FP8 per tile: 1,035. Later runs at N = 405,504, the size of the paper's 1 Pflop/s run, gave about 1,270 to 1,340 Tflop/s ONLINE; they were made after the cluster's GPU clock changed and are kept off the slides until they are repeated at the full clock."),
  dict(layout="Figure", title="Four against eight GPUs at 1e-4", topic="Scaling", image="fig6_eight.png",
-      caption=f"**Figure 5**  Eight over four GPUs, pull request without a low tier: {off:.2f} OFFLINE, {pr8 / pr4:.2f} ONLINE. Same relative error as one rank.",
+      caption=f"**Figure 6**  Eight over four GPUs, pull request without a low tier: {off:.2f} OFFLINE, {pr8 / pr4:.2f} ONLINE. Same relative error as one rank.",
       notes="Four GPUs split two and two over the nodes gave 799 Tflop/s ONLINE, more than four GPUs in one node (718 and 740): the network is not the limit, one process driving four GPUs is. Relative errors of two ranks and one rank have the same digits in 12 of 12 pairs at N = 32,768 to 57,344, for example 3.70e-06 with MXFP8 ONLINE and 2.05e-06 without a low tier at N = 57,344."),
  dict(layout="Title and content", title="What it took to run on two nodes", topic="Two nodes",
       bullets=["Two ranks with GPUs crashed, for upstream too", ["The MPI here cannot read GPU memory", "PaRSEC still sent a GPU pointer for forwarded tiles"],
