@@ -1,0 +1,51 @@
+# The job of .github/workflows/ci.yml on gb200-001 (CPU-only build, scripts/test_CI.sh), 29 Nov 2026: PR 15 at d2330ea and upstream main 6e987e3
+## pr15
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: TRMM-FP64
+[SUCCESS] Test 'TRMM-FP64' completed successfully
+[INFO] Running test: TRMM-adaptive
+[SUCCESS] Test 'TRMM-adaptive' completed successfully
+[INFO] Running test: TRMM-adaptive-stochastic-rounding
+[SUCCESS] Test 'TRMM-adaptive-stochastic-rounding' completed successfully
+[INFO] Running test: Statistics-3d-exp
+[SUCCESS] Test 'Statistics-3d-exp' completed successfully
+[INFO] Running test: 3D-RBF-Mesh-Coordinates-Virus
+[SUCCESS] Test '3D-RBF-Mesh-Coordinates-Virus' completed successfully
+[INFO] Running test: Climate-emulator
+-- Factorization is suspicious (info = 1) ! 
+[SUCCESS] Test 'Climate-emulator' completed successfully
+[SUCCESS] All available tests completed!
+## main
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: TRMM-FP64
+[SUCCESS] Test 'TRMM-FP64' completed successfully
+[INFO] Running test: TRMM-adaptive
+[SUCCESS] Test 'TRMM-adaptive' completed successfully
+[INFO] Running test: TRMM-adaptive-stochastic-rounding
+[SUCCESS] Test 'TRMM-adaptive-stochastic-rounding' completed successfully
+[INFO] Running test: Statistics-3d-exp
+[SUCCESS] Test 'Statistics-3d-exp' completed successfully
+[INFO] Running test: 3D-RBF-Mesh-Coordinates-Virus
+[SUCCESS] Test '3D-RBF-Mesh-Coordinates-Virus' completed successfully
+[INFO] Running test: Climate-emulator
+-- Factorization is suspicious (info = 1) ! 
+[SUCCESS] Test 'Climate-emulator' completed successfully
+[SUCCESS] All available tests completed!

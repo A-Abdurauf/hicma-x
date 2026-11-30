@@ -1,0 +1,66 @@
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 offline mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 offline mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 offline mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 offline mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 offline mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 offline mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 online mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 online mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 online mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 online mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 online mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-2 online mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 offline mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 offline mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 offline mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 offline mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 offline mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 offline mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 online mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 online mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 online mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 online mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 online mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-3 online mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp6_e2m3emul --mx_format mxfp6_e2m3 --mx_emulate 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp6_e3m2emul --mx_format mxfp6_e3m2 --mx_emulate 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 offline mxf_mxfp4emul --mx_format mxfp4 --mx_emulate 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp6_e2m3emul --mx_format mxfp6_e2m3 --mx_emulate 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp6_e3m2emul --mx_format mxfp6_e3m2 --mx_emulate 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-4 online mxf_mxfp4emul --mx_format mxfp4 --mx_emulate 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 offline mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 offline mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 offline mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 offline mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 offline mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 offline mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 online mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 online mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 online mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 online mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 online mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-5 online mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 offline mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 offline mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 offline mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 offline mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 offline mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 offline mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 online mxf_mxfp6_e2m3 --mx_format mxfp6_e2m3
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 online mxf_mxfp6_e2m3_nosat --mx_format mxfp6_e2m3 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 online mxf_mxfp6_e3m2 --mx_format mxfp6_e3m2
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 online mxf_mxfp6_e3m2_nosat --mx_format mxfp6_e3m2 --mx_scale_rule 1
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 online mxf_mxfp4 --mx_format mxfp4
+hicma-x-mx/build-gsl k8_57344_1024 1.0e-6 online mxf_mxfp4_nosat --mx_format mxfp4 --mx_scale_rule 1

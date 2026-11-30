@@ -1,0 +1,12 @@
+hicma-x-main/build-gsl k8_143360_2048 1.0e-5 offline main_nofp8 --fp8 0
+hicma-x-main/build-gsl k8_143360_2048 1.0e-5 offline r2_main_fp8
+hicma-x-pr15/build-gsl k8_143360_2048 1.0e-5 offline r2_pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k8_143360_2048 1.0e-5 offline r2_pr15_fp8
+hicma-x-main/build-gsl k8_143360_2048 1.0e-2 offline r2_main_nofp8 --fp8 0
+hicma-x-main/build-gsl k8_143360_2048 1.0e-2 offline r2_main_fp8
+hicma-x-pr15/build-gsl k8_143360_2048 1.0e-2 offline r2_pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k8_143360_2048 1.0e-2 offline r2_pr15_fp8
+hicma-x-main/build-gsl k8_143360_2048 1.0e-4 online r2_main_nofp8 --fp8 0
+hicma-x-main/build-gsl k8_143360_2048 1.0e-4 online r2_main_fp8
+hicma-x-pr15/build-gsl k8_143360_2048 1.0e-4 online r2_pr15_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k8_143360_2048 1.0e-4 online r2_pr15_fp8

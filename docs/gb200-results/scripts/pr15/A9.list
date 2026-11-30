@@ -1,0 +1,20 @@
+hicma-x-pr15/build k4_32768_1024 1.0e-4 offline pr15_k9_fp8 --kind_of_cholesky 9
+hicma-x-pr15/build k4_32768_1024 1.0e-4 offline pr15_k9_mxfp8 --mx_format mxfp8 --kind_of_cholesky 9
+hicma-x-pr15/build k4_32768_1024 1.0e-4 offline pr15_k9_nvfp4 --mx_format nvfp4 --kind_of_cholesky 9
+hicma-x-pr15/build k4_32768_1024 1.0e-4 offline pr15_k9_nofp8 --fp8 0 --kind_of_cholesky 9
+hicma-x-mx/build-gsl k4_32768_1024 1.0e-4 offline ref_k9_fp8 --kind_of_cholesky 9
+hicma-x-mx/build-gsl k4_32768_1024 1.0e-4 offline ref_k9_mxfp8ns --mx_format mxfp8 --mx_scale_rule 1 --kind_of_cholesky 9
+hicma-x-mx/build-gsl k4_32768_1024 1.0e-4 offline ref_k9_nvfp4 --mx_format nvfp4 --kind_of_cholesky 9
+hicma-x-main/build-gsl k4_32768_1024 1.0e-4 offline main_k9_fp8 --kind_of_cholesky 9
+hicma-x-pr15/build k4_32768_1024 1.0e-4 offline pr15_nvfp4_nofp8 --mx_format nvfp4 --fp8 0
+hicma-x-pr15/build k4_32768_1024 1.0e-4 online pr15_nvfp4_nofp8 --mx_format nvfp4 --fp8 0
+hicma-x-main/build-gsl k4_32768_1024 1.0e-4 offline main_fp8
+hicma-x-main/build-gsl k4_32768_1024 1.0e-4 online main_fp8
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 offline main_fp8
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 online main_fp8
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 offline main_nofp8 --fp8 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 online main_nofp8 --fp8 0
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-4 offline pr15_fp8
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-4 online pr15_fp8
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-4 offline pr15_mxfp8 --mx_format mxfp8
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-4 online pr15_mxfp8 --mx_format mxfp8
