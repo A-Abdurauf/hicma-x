@@ -1,0 +1,15 @@
+GPU: NVIDIA GB200, compute capability 10.0, cuBLAS 130202, CUDA runtime 13010
+unit u = 2^-24; products C = A B^T of n x k tiles, n = k
+
+signed [-1,1]      n =  512  SGEMM: cuBLAS   0.40  pedantic   0.40  | in order, 1 accumulator   0.41  8 accumulators  0.15  pairwise  0.08  | CPU  0.29  | FP16 operands    0.64  | SSYRK  0.62  | STRSM cuBLAS   2.00  pedantic   2.00  CPU   1.88
+signed [-1,1]      n = 1024  SGEMM: cuBLAS   0.40  pedantic   0.40  | in order, 1 accumulator   0.40  8 accumulators  0.14  pairwise  0.06  | CPU  0.23  | FP16 operands    0.87  | SSYRK  0.37  | STRSM cuBLAS   2.42  pedantic   2.42  CPU   2.07
+signed [-1,1]      n = 2048  SGEMM: cuBLAS   0.40  pedantic   0.40  | in order, 1 accumulator   0.40  8 accumulators  0.14  pairwise  0.05  | CPU  0.17  | FP16 operands    1.21  | SSYRK  0.37  | STRSM cuBLAS   3.07  pedantic   3.07  CPU   2.20
+signed [-1,1]      n = 4096  SGEMM: cuBLAS   0.40  pedantic   0.40  | in order, 1 accumulator   0.40  8 accumulators  0.14  pairwise  0.03  | CPU  0.12  | FP16 operands    1.70  | SSYRK  0.63  | STRSM cuBLAS   4.07  pedantic   4.07  CPU   2.36
+positive [0,1]     n =  512  SGEMM: cuBLAS   5.14  pedantic   5.14  | in order, 1 accumulator   5.10  8 accumulators  0.93  pairwise  0.69  | CPU  2.66  | FP16 operands   42.63  | SSYRK  5.13  | STRSM cuBLAS   9.44  pedantic   9.44  CPU  11.07
+positive [0,1]     n = 1024  SGEMM: cuBLAS   7.17  pedantic   7.17  | in order, 1 accumulator   7.15  8 accumulators  1.16  pairwise  0.71  | CPU  2.83  | FP16 operands   92.04  | SSYRK  3.67  | STRSM cuBLAS  13.85  pedantic  13.85  CPU  12.66
+positive [0,1]     n = 2048  SGEMM: cuBLAS  10.07  pedantic  10.07  | in order, 1 accumulator  10.00  8 accumulators  1.47  pairwise  0.72  | CPU  2.08  | FP16 operands  192.17  | SSYRK  5.11  | STRSM cuBLAS  19.95  pedantic  19.95  CPU  13.31
+positive [0,1]     n = 4096  SGEMM: cuBLAS  14.17  pedantic  14.17  | in order, 1 accumulator  14.15  8 accumulators  1.94  pairwise  0.72  | CPU  1.64  | FP16 operands  393.97  | SSYRK 14.16  | STRSM cuBLAS  28.62  pedantic  28.62  CPU  13.67
+decaying, positive n =  512  SGEMM: cuBLAS  14.80  pedantic  14.80  | in order, 1 accumulator  14.26  8 accumulators  2.04  pairwise  0.91  | CPU  5.68  | FP16 operands   75.25  | SSYRK 14.92  | STRSM cuBLAS  11.47  pedantic  11.47  CPU  12.04
+decaying, positive n = 1024  SGEMM: cuBLAS  25.24  pedantic  25.24  | in order, 1 accumulator  24.69  8 accumulators  3.66  pairwise  0.87  | CPU  6.01  | FP16 operands  136.20  | SSYRK  7.49  | STRSM cuBLAS  16.77  pedantic  16.77  CPU  16.84
+decaying, positive n = 2048  SGEMM: cuBLAS  46.35  pedantic  46.35  | in order, 1 accumulator  45.83  8 accumulators  6.79  pairwise  0.86  | CPU  5.51  | FP16 operands  254.73  | SSYRK 10.27  | STRSM cuBLAS  23.64  pedantic  23.64  CPU  21.29
+decaying, positive n = 4096  SGEMM: cuBLAS  89.91  pedantic  89.91  | in order, 1 accumulator  89.97  8 accumulators 12.44  pairwise  0.85  | CPU  4.87  | FP16 operands  486.96  | SSYRK 89.92  | STRSM cuBLAS  33.52  pedantic  33.52  CPU  23.29

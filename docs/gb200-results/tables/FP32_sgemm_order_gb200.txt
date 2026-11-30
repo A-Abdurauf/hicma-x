@@ -1,0 +1,93 @@
+GPU: NVIDIA GB200, compute capability 10.0, cuBLAS 130202
+
+n = k = 1024, entries in [-1,1]: cuBLAS SGEMM error 0.40 u
+   one pass, k ascending, FMA                                 error   0.40 u   equal to cuBLAS bit for bit: 100.00 %
+   one pass, k descending, FMA                                error   0.40 u   equal to cuBLAS bit for bit:   3.61 %
+   one pass, k ascending, multiply then add                   error   0.40 u   equal to cuBLAS bit for bit:  12.63 %
+   chunks of 8 (each from 0, FMA), added in order             error   0.15 u   equal to cuBLAS bit for bit:   4.84 %
+   chunks of 16 (each from 0, FMA), added in order            error   0.11 u   equal to cuBLAS bit for bit:   4.82 %
+   chunks of 32 (each from 0, FMA), added in order            error   0.10 u   equal to cuBLAS bit for bit:   5.20 %
+   chunks of 64 (each from 0, FMA), added in order            error   0.11 u   equal to cuBLAS bit for bit:   5.16 %
+   chunks of 128 (each from 0, FMA), added in order           error   0.15 u   equal to cuBLAS bit for bit:   5.16 %
+   chunks of 256 (each from 0, FMA), added in order           error   0.20 u   equal to cuBLAS bit for bit:   4.99 %
+   chunks of 512 (each from 0, FMA), added in order           error   0.28 u   equal to cuBLAS bit for bit:   6.42 %
+   2 interleaved accumulators (FMA), added in order           error   0.29 u   equal to cuBLAS bit for bit:   4.53 %
+   4 interleaved accumulators (FMA), added in order           error   0.20 u   equal to cuBLAS bit for bit:   4.71 %
+   8 interleaved accumulators (FMA), added in order           error   0.15 u   equal to cuBLAS bit for bit:   4.78 %
+   16 interleaved accumulators (FMA), added in order          error   0.11 u   equal to cuBLAS bit for bit:   5.03 %
+   32 interleaved accumulators (FMA), added in order          error   0.10 u   equal to cuBLAS bit for bit:   4.84 %
+   2 interleaved accumulators (FMA), added pairwise           error   0.29 u   equal to cuBLAS bit for bit:   4.53 %
+   4 interleaved accumulators (FMA), added pairwise           error   0.20 u   equal to cuBLAS bit for bit:   4.80 %
+   8 interleaved accumulators (FMA), added pairwise           error   0.15 u   equal to cuBLAS bit for bit:   4.70 %
+   16 interleaved accumulators (FMA), added pairwise          error   0.11 u   equal to cuBLAS bit for bit:   5.02 %
+   32 interleaved accumulators (FMA), added pairwise          error   0.08 u   equal to cuBLAS bit for bit:   4.97 %
+   closest order: one pass, k ascending, FMA (100.00 % of the entries)
+
+n = k = 1024, entries in [0,1]: cuBLAS SGEMM error 7.15 u
+   one pass, k ascending, FMA                                 error   7.15 u   equal to cuBLAS bit for bit: 100.00 %
+   one pass, k descending, FMA                                error   7.22 u   equal to cuBLAS bit for bit:   5.50 %
+   one pass, k ascending, multiply then add                   error   7.15 u   equal to cuBLAS bit for bit:  66.85 %
+   chunks of 8 (each from 0, FMA), added in order             error   2.54 u   equal to cuBLAS bit for bit:   7.89 %
+   chunks of 16 (each from 0, FMA), added in order            error   1.81 u   equal to cuBLAS bit for bit:   7.84 %
+   chunks of 32 (each from 0, FMA), added in order            error   1.34 u   equal to cuBLAS bit for bit:   7.80 %
+   chunks of 64 (each from 0, FMA), added in order            error   1.09 u   equal to cuBLAS bit for bit:   7.63 %
+   chunks of 128 (each from 0, FMA), added in order           error   1.22 u   equal to cuBLAS bit for bit:   7.95 %
+   chunks of 256 (each from 0, FMA), added in order           error   1.94 u   equal to cuBLAS bit for bit:   8.15 %
+   chunks of 512 (each from 0, FMA), added in order           error   3.70 u   equal to cuBLAS bit for bit:   7.45 %
+   2 interleaved accumulators (FMA), added in order           error   3.69 u   equal to cuBLAS bit for bit:   6.61 %
+   4 interleaved accumulators (FMA), added in order           error   1.95 u   equal to cuBLAS bit for bit:   7.74 %
+   8 interleaved accumulators (FMA), added in order           error   1.20 u   equal to cuBLAS bit for bit:   7.60 %
+   16 interleaved accumulators (FMA), added in order          error   1.09 u   equal to cuBLAS bit for bit:   8.01 %
+   32 interleaved accumulators (FMA), added in order          error   1.33 u   equal to cuBLAS bit for bit:   7.99 %
+   2 interleaved accumulators (FMA), added pairwise           error   3.69 u   equal to cuBLAS bit for bit:   6.61 %
+   4 interleaved accumulators (FMA), added pairwise           error   1.94 u   equal to cuBLAS bit for bit:   7.86 %
+   8 interleaved accumulators (FMA), added pairwise           error   1.15 u   equal to cuBLAS bit for bit:   7.89 %
+   16 interleaved accumulators (FMA), added pairwise          error   0.84 u   equal to cuBLAS bit for bit:   8.09 %
+   32 interleaved accumulators (FMA), added pairwise          error   0.74 u   equal to cuBLAS bit for bit:   7.98 %
+   closest order: one pass, k ascending, FMA (100.00 % of the entries)
+
+n = k = 2048, entries in [-1,1]: cuBLAS SGEMM error 0.40 u
+   one pass, k ascending, FMA                                 error   0.40 u   equal to cuBLAS bit for bit: 100.00 %
+   one pass, k descending, FMA                                error   0.40 u   equal to cuBLAS bit for bit:   2.54 %
+   one pass, k ascending, multiply then add                   error   0.40 u   equal to cuBLAS bit for bit:  10.47 %
+   chunks of 8 (each from 0, FMA), added in order             error   0.15 u   equal to cuBLAS bit for bit:   3.55 %
+   chunks of 16 (each from 0, FMA), added in order            error   0.11 u   equal to cuBLAS bit for bit:   3.43 %
+   chunks of 32 (each from 0, FMA), added in order            error   0.09 u   equal to cuBLAS bit for bit:   3.71 %
+   chunks of 64 (each from 0, FMA), added in order            error   0.09 u   equal to cuBLAS bit for bit:   3.55 %
+   chunks of 128 (each from 0, FMA), added in order           error   0.11 u   equal to cuBLAS bit for bit:   3.54 %
+   chunks of 256 (each from 0, FMA), added in order           error   0.14 u   equal to cuBLAS bit for bit:   3.52 %
+   chunks of 512 (each from 0, FMA), added in order           error   0.20 u   equal to cuBLAS bit for bit:   3.59 %
+   2 interleaved accumulators (FMA), added in order           error   0.28 u   equal to cuBLAS bit for bit:   3.20 %
+   4 interleaved accumulators (FMA), added in order           error   0.20 u   equal to cuBLAS bit for bit:   3.27 %
+   8 interleaved accumulators (FMA), added in order           error   0.14 u   equal to cuBLAS bit for bit:   3.39 %
+   16 interleaved accumulators (FMA), added in order          error   0.11 u   equal to cuBLAS bit for bit:   3.52 %
+   32 interleaved accumulators (FMA), added in order          error   0.09 u   equal to cuBLAS bit for bit:   3.41 %
+   2 interleaved accumulators (FMA), added pairwise           error   0.28 u   equal to cuBLAS bit for bit:   3.20 %
+   4 interleaved accumulators (FMA), added pairwise           error   0.20 u   equal to cuBLAS bit for bit:   3.29 %
+   8 interleaved accumulators (FMA), added pairwise           error   0.14 u   equal to cuBLAS bit for bit:   3.40 %
+   16 interleaved accumulators (FMA), added pairwise          error   0.10 u   equal to cuBLAS bit for bit:   3.37 %
+   32 interleaved accumulators (FMA), added pairwise          error   0.08 u   equal to cuBLAS bit for bit:   3.46 %
+   closest order: one pass, k ascending, FMA (100.00 % of the entries)
+
+n = k = 2048, entries in [0,1]: cuBLAS SGEMM error 10.00 u
+   one pass, k ascending, FMA                                 error  10.00 u   equal to cuBLAS bit for bit: 100.00 %
+   one pass, k descending, FMA                                error  10.08 u   equal to cuBLAS bit for bit:   3.98 %
+   one pass, k ascending, multiply then add                   error   9.99 u   equal to cuBLAS bit for bit:  66.58 %
+   chunks of 8 (each from 0, FMA), added in order             error   3.56 u   equal to cuBLAS bit for bit:   5.59 %
+   chunks of 16 (each from 0, FMA), added in order            error   2.52 u   equal to cuBLAS bit for bit:   5.32 %
+   chunks of 32 (each from 0, FMA), added in order            error   1.82 u   equal to cuBLAS bit for bit:   5.87 %
+   chunks of 64 (each from 0, FMA), added in order            error   1.35 u   equal to cuBLAS bit for bit:   5.60 %
+   chunks of 128 (each from 0, FMA), added in order           error   1.18 u   equal to cuBLAS bit for bit:   5.61 %
+   chunks of 256 (each from 0, FMA), added in order           error   1.51 u   equal to cuBLAS bit for bit:   5.68 %
+   chunks of 512 (each from 0, FMA), added in order           error   2.63 u   equal to cuBLAS bit for bit:   5.80 %
+   2 interleaved accumulators (FMA), added in order           error   5.05 u   equal to cuBLAS bit for bit:   4.83 %
+   4 interleaved accumulators (FMA), added in order           error   2.65 u   equal to cuBLAS bit for bit:   5.59 %
+   8 interleaved accumulators (FMA), added in order           error   1.51 u   equal to cuBLAS bit for bit:   5.88 %
+   16 interleaved accumulators (FMA), added in order          error   1.18 u   equal to cuBLAS bit for bit:   5.85 %
+   32 interleaved accumulators (FMA), added in order          error   1.35 u   equal to cuBLAS bit for bit:   5.99 %
+   2 interleaved accumulators (FMA), added pairwise           error   5.05 u   equal to cuBLAS bit for bit:   4.83 %
+   4 interleaved accumulators (FMA), added pairwise           error   2.64 u   equal to cuBLAS bit for bit:   5.52 %
+   8 interleaved accumulators (FMA), added pairwise           error   1.46 u   equal to cuBLAS bit for bit:   5.60 %
+   16 interleaved accumulators (FMA), added pairwise          error   0.96 u   equal to cuBLAS bit for bit:   5.81 %
+   32 interleaved accumulators (FMA), added pairwise          error   0.78 u   equal to cuBLAS bit for bit:   5.86 %
+   closest order: one pass, k ascending, FMA (100.00 % of the entries)

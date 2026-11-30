@@ -1,0 +1,47 @@
+Why the FP32 errors of GB200 are above those of earlier GPUs at 1e-6 and tighter (29-30 Nov 2026, gb200 nodes, CUDA 13.1, cuBLAS 13.2.2)
+
+1. cublasSgemm on Blackwell sums the k products of an entry in one pass, k ascending, with FMA: its result equals that sum computed on the
+   host bit for bit in 100.00 % of the entries (FP32_sgemm_order_gb200.txt; n = k = 1024 and 2048, signed and positive data).
+   Rounding errors of the kernels against FP64: FP32_kernel_errors_gb200.txt.
+2. Same machine, same precision of every tile, no FP8, OFFLINE: GPU against CPU only (OpenBLAS), relative error ||A - L L^T|| / ||A||
+   problem          accuracy        GPU   CPU only  GPU/CPU   GEMMs DP/SP/HP/low on the GPU
+   k8_40960_1024    1.0e-6    2.643e-07  1.683e-07     1.57   0/9744/136/0
+   k8_40960_1024    1.0e-8    1.214e-08  7.606e-09     1.60   5333/4547/0/0
+   k8_40960_2048    1.0e-6    4.835e-07  1.456e-07     3.32   0/1139/1/0
+   k8_40960_2048    1.0e-7    3.170e-07  9.019e-08     3.51   164/976/0/0
+   k8_40960_2048    1.0e-8    2.286e-08  7.694e-09     2.97   698/442/0/0
+   q3_40960_1024    1.0e-6    2.417e-07  1.409e-07     1.72   0/7721/2159/0
+   (k8 = 2D Matern sigma 1, beta 0.1, nu 0.5; q3 = 3D squared exponential; names are problem_N_tile)
+3. Same GPU runs with each FP32 GEMM summed in s chunks along k (experiment scripts/fp32/sgemm_split_experiment.patch, HICMA_SGEMM_SPLIT=s):
+   same decisions and kernels, another order of the sum. 2D Matern, N = 40,960, tile 2048
+     chunks        1e-6        1e-8
+          1   4.835e-07   2.286e-08
+          2   2.296e-07   1.198e-08
+          4   1.734e-07   9.259e-09
+          8   1.855e-07   9.401e-09
+         16   2.454e-07   1.135e-08
+         64   7.677e-07   2.548e-08
+4. The configuration of Fig. 3 of the paper (3D squared exponential, tile 1024, 1e-6, OFFLINE, no FP8): relative error and its ratio to the value read from the figure
+        N     paper | cuBLAS as is     x |  2 chunks     x |  4 chunks     x |  8 chunks     x |  CPU only     x
+     8192  7.20e-08 |     1.07e-07  1.49 |  8.54e-08  1.19 |  7.41e-08  1.03 |  7.18e-08  1.00 |  8.79e-08  1.22
+    16384  1.02e-07 |     1.51e-07  1.48 |  1.21e-07  1.19 |  1.08e-07  1.06 |  1.08e-07  1.07 |  1.07e-07  1.05
+    24576  1.29e-07 |     2.08e-07  1.61 |  1.46e-07  1.13 |  1.25e-07  0.96 |  1.29e-07  0.99 |  1.29e-07  1.00
+    32768  1.43e-07 |     1.94e-07  1.36 |  1.55e-07  1.09 |  1.51e-07  1.06 |  1.62e-07  1.13 |  1.23e-07  0.86
+    40960  1.69e-07 |     2.42e-07  1.43 |  1.82e-07  1.08 |  1.63e-07  0.97 |  1.75e-07  1.04 |  1.41e-07  0.84
+    49152  1.77e-07 |     2.64e-07  1.50 |  1.88e-07  1.07 |  1.71e-07  0.97 |  1.89e-07  1.07 |  1.52e-07  0.86
+    57344  1.84e-07 |     2.69e-07  1.46 |  1.97e-07  1.07 |  1.83e-07  0.99 |  2.06e-07  1.12 |  1.54e-07  0.84
+    65536  1.87e-07 |     2.60e-07  1.39 |  2.01e-07  1.08 |  1.92e-07  1.03 |  2.21e-07  1.18 |  1.58e-07  0.85
+5. The two points of the comparison with the A100 (tile 1024, OFFLINE, no FP8), and 2D Matern at N = 40,960
+   problem          accuracy cuBLAS as is   2 chunks   4 chunks   CPU only
+   k8_57344_1024    1.0e-6      2.754e-07          -  2.267e-07  1.988e-07
+   k8_57344_1024    1.0e-8              -          -  7.963e-09  7.505e-09
+   k4_65536_1024    1.0e-6      2.789e-07          -  2.310e-07  1.975e-07
+   k4_65536_1024    1.0e-8              -          -  8.505e-09  8.218e-09
+   k8_40960_1024    1.0e-6      2.643e-07  1.752e-07  1.833e-07  1.683e-07
+   k8_40960_1024    1.0e-8      1.214e-08  8.218e-09  7.685e-09  7.606e-09
+6. Throughput with the chunked sum, N = 143,360, tile 2048, no FP8, OFFLINE, 4 runs at once on gb200-007 (GPU clock maximum 1965 MHz), Tflop/s, 2 runs each
+   problem          accuracy GEMMs DP/SP/HP/low      1 chunk              2              4              8
+   3d143k           1.0e-4   0/20415/34325/0           121.8   120.2  -1.4%   115.2  -5.5%   107.1 -12.1%
+   3d143k           1.0e-6   0/38293/16447/0            77.8    76.0  -2.3%    72.3  -7.1%    66.4 -14.7%
+   3d143k           1.0e-8   21279/24659/8802/0         52.9    52.5  -0.8%    51.3  -3.0%    48.8  -7.8%
+   k8_143360_2048   1.0e-6   0/52965/1775/0             60.0    58.4  -2.8%    55.2  -8.0%    50.3 -16.2%

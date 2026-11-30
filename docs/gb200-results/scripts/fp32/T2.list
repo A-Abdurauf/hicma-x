@@ -1,0 +1,12 @@
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-6 offline t2_gpu --fp8 0
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-6 offline t2_cpu --fp8 0 --gpus 0
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-8 offline t2_gpu --fp8 0
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-8 offline t2_cpu --fp8 0 --gpus 0
+hicma-x-pr15/build-gsl k8_40960_1024 1.0e-6 offline t2_gpu --fp8 0
+hicma-x-pr15/build-gsl k8_40960_1024 1.0e-6 offline t2_cpu --fp8 0 --gpus 0
+hicma-x-pr15/build-gsl k8_40960_1024 1.0e-8 offline t2_gpu --fp8 0
+hicma-x-pr15/build-gsl k8_40960_1024 1.0e-8 offline t2_cpu --fp8 0 --gpus 0
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-7 offline t2_gpu --fp8 0
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-7 offline t2_cpu --fp8 0 --gpus 0
+hicma-x-pr15/build-gsl q3_40960_1024 1.0e-6 offline t2_gpu --fp8 0
+hicma-x-pr15/build-gsl q3_40960_1024 1.0e-6 offline t2_cpu --fp8 0 --gpus 0
