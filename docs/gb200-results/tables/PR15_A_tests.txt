@@ -1,0 +1,154 @@
+# PR 15 standalone tests on gb200-016 (GB200, compute capability 10.0), CUDA 13.1.115, 29 Nov 2026
+
+## testing_fp8_cast
+PASS FP64  256 x 256  (ld 256) to 256 x 256 (ld 256), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP64   70 x 96   (ld 100) to 96 x 96 (ld 96), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP64  200 x 200  (ld 200) to 208 x 208 (ld 208), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP64   33 x 50   (ld 33) to 40 x 60 (ld 60), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP64  256 x 256  (ld 256) to 256 x 256 (ld 256), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP64   70 x 96   (ld 100) to 96 x 96 (ld 96), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP64  200 x 200  (ld 200) to 208 x 208 (ld 208), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP64   33 x 50   (ld 33) to 40 x 60 (ld 60), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP32  256 x 256  (ld 256) to 256 x 256 (ld 256), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP32   70 x 96   (ld 100) to 96 x 96 (ld 96), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP32  200 x 200  (ld 200) to 208 x 208 (ld 208), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP32   33 x 50   (ld 33) to 40 x 60 (ld 60), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP32  256 x 256  (ld 256) to 256 x 256 (ld 256), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP32   70 x 96   (ld 100) to 96 x 96 (ld 96), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP32  200 x 200  (ld 200) to 208 x 208 (ld 208), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP32   33 x 50   (ld 33) to 40 x 60 (ld 60), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP16  256 x 256  (ld 256) to 256 x 256 (ld 256), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP16   70 x 96   (ld 100) to 96 x 96 (ld 96), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP16  200 x 200  (ld 200) to 208 x 208 (ld 208), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP16   33 x 50   (ld 33) to 40 x 60 (ld 60), unscaled: codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 1 same
+PASS FP16  256 x 256  (ld 256) to 256 x 256 (ld 256), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP16   70 x 96   (ld 100) to 96 x 96 (ld 96), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP16  200 x 200  (ld 200) to 208 x 208 (ld 208), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+PASS FP16   33 x 50   (ld 33) to 40 x 60 (ld 60), scaled  : codes off the host reference 0 (words) 0 (bytes), padding not zero 0 0, bytes written outside 0 0, scale 128 same
+
+ALL PASSED: 0 failed
+exit=0
+
+## testing_mx_quant
+PASS mxfp8                  format parameters                  u 0.0625 fmin 0.015625 fmax 448, 253 values
+PASS mxfp8      fp64 data0  round by value = reference         0 of 6700 entries differ
+PASS mxfp8      fp64 data0  no saturation, error <= half spacing 0 entries above fmax, worst error 1.000 of half a spacing
+PASS mxfp8      fp32 data0  round by value = reference         0 of 6700 entries differ
+PASS mxfp8      fp32 data0  no saturation, error <= half spacing 0 entries above fmax, worst error 0.999 of half a spacing
+PASS mxfp8      fp64 data1  round by value = reference         0 of 6700 entries differ
+PASS mxfp8      fp64 data1  no saturation, error <= half spacing 0 entries above fmax, worst error 1.000 of half a spacing
+PASS mxfp8      fp32 data1  round by value = reference         0 of 6700 entries differ
+PASS mxfp8      fp32 data1  no saturation, error <= half spacing 0 entries above fmax, worst error 1.000 of half a spacing
+PASS mxfp8      fp64 data2  round by value = reference         0 of 6700 entries differ
+PASS mxfp8      fp64 data2  no saturation, error <= half spacing 0 entries above fmax, worst error 1.000 of half a spacing
+PASS mxfp8      fp32 data2  round by value = reference         0 of 6700 entries differ
+PASS mxfp8      fp32 data2  no saturation, error <= half spacing 0 entries above fmax, worst error 1.000 of half a spacing
+PASS mxfp8      fp64 data0  round by value = reference         0 of 65536 entries differ
+PASS mxfp8      fp64 data0  no saturation, error <= half spacing 0 entries above fmax, worst error 1.000 of half a spacing
+
+ALL PASSED: 0 failed
+exit=0
+
+## testing_mx_native
+GPU 0: NVIDIA GB200, compute capability 10.0
+PASS mxfp8      encode   1000 x 1000, 8-byte entries: 0 values differ from the rounding by value, 0 padding codes are not zero (2162 codes at fmax)
+PASS mxfp8      encode   1000 x 1000, 8-byte entries, codes in the layout of the tile: 0 codes differ, 0 written outside, scales equal
+PASS mxfp8      encode   384 x 1024, 4-byte entries: 0 values differ from the rounding by value, 0 padding codes are not zero (882 codes at fmax)
+PASS mxfp8      encode   384 x 1024, 4-byte entries, codes in the layout of the tile: 0 codes differ, 0 written outside, scales equal
+PASS mxfp8      encode   300 x 200, 2-byte entries: 0 values differ from the rounding by value, 0 padding codes are not zero (147 codes at fmax)
+PASS mxfp8      encode   300 x 200, 2-byte entries, codes in the layout of the tile: 0 codes differ, 0 written outside, scales equal
+PASS nvfp4      encode and values against the host, 1000 x 1000 FP64 data 0: 0 codes, 0 scales, 0 values differ; tile scale 2; scale codes 1..123; ||fl(X)-X||/||X|| = 0.096
+PASS nvfp4      encode and values against the host,  384 x 1024 FP32 data 0: 0 codes, 0 scales, 0 values differ; tile scale 2; scale codes 1..123; ||fl(X)-X||/||X|| = 0.097
+PASS nvfp4      encode and values against the host,  300 x 200  FP16 data 0: 0 codes, 0 scales, 0 values differ; tile scale 2; scale codes 1..123; ||fl(X)-X||/||X|| = 0.098
+PASS nvfp4      encode and values against the host, 2048 x 2048 FP32 data 3: 0 codes, 0 scales, 0 values differ; tile scale 0.000244141; scale codes 1..123; ||fl(X)-X||/||X|| = 0.102
+PASS nvfp4      encode and values against the host,  129 x 1000 FP64 data 3: 0 codes, 0 scales, 0 values differ; tile scale 0.000244141; scale codes 1..123; ||fl(X)-X||/||X|| = 0.102
+PASS nvfp4      encode and values against the host,  256 x 256  FP32 data 1: 0 codes, 0 scales, 0 values differ; tile scale 1; scale codes 56..56; ||fl(X)-X||/||X|| = 0.000
+PASS nvfp4      encode and values against the host,  256 x 250  FP64 data 2: 0 codes, 0 scales, 0 values differ; tile scale 1.90735e-06; scale codes 56..122; ||fl(X)-X||/||X|| = 0.010
+PASS nvfp4      encode and values against the host,  100 x 40   FP32 data 4: 0 codes, 0 scales, 0 values differ; tile scale 0.000244141; scale codes 56..117; ||fl(X)-X||/||X|| = 0.016
+PASS mxfp8      m=1024  n=1024  k=1024  ldc=1024  A:8 B:8 bytes  ||native - by value||/||A B^T|| = 4.125e-07
+PASS mxfp8      m=384   n=1024  k=1024  ldc=1024  A:4 B:4 bytes  ||native - by value||/||A B^T|| = 3.270e-07
+PASS mxfp8      m=384   n=384   k=1024  ldc=1024  A:8 B:4 bytes  ||native - by value||/||A B^T|| = 3.324e-07
+PASS mxfp8      m=1024  n=200   k=1024  ldc=1024  A:2 B:4 bytes  ||native - by value||/||A B^T|| = 3.346e-07
+PASS mxfp8      m=1000  n=1000  k=1000  ldc=1000  A:8 B:8 bytes  ||native - by value||/||A B^T|| = 4.187e-07
+PASS mxfp8      m=520   n=1000  k=1000  ldc=1000  A:4 B:4 bytes  ||native - by value||/||A B^T|| = 4.148e-07
+PASS mxfp8      m=2048  n=2048  k=2048  ldc=2048  A:8 B:4 bytes  ||native - by value||/||A B^T|| = 6.887e-07
+PASS mxfp8      m=100   n=60    k=40    ldc=100   A:2 B:4 bytes  ||native - by value||/||A B^T|| = 6.149e-08
+PASS mxfp8      m=1000  n=999   k=1000  ldc=1000  A:8 B:8 bytes  ||native - by value||/||A B^T|| = 4.172e-07
+PASS mxfp8      m=384   n=201   k=1024  ldc=1024  A:4 B:4 bytes  ||native - by value||/||A B^T|| = 3.392e-07
+PASS nvfp4      m=1024  n=1024  k=1024  ldc=1024  A:8 B:8 bytes  ||native - by value||/||A B^T|| = 4.710e-07
+PASS nvfp4      m=384   n=1024  k=1024  ldc=1024  A:4 B:4 bytes  ||native - by value||/||A B^T|| = 3.796e-07
+PASS nvfp4      m=384   n=384   k=1024  ldc=1024  A:8 B:4 bytes  ||native - by value||/||A B^T|| = 3.920e-07
+PASS nvfp4      m=1024  n=200   k=1024  ldc=1024  A:2 B:4 bytes  ||native - by value||/||A B^T|| = 3.883e-07
+PASS nvfp4      m=1000  n=1000  k=1000  ldc=1000  A:8 B:8 bytes  ||native - by value||/||A B^T|| = 4.786e-07
+PASS nvfp4      m=520   n=1000  k=1000  ldc=1000  A:4 B:4 bytes  ||native - by value||/||A B^T|| = 4.731e-07
+PASS nvfp4      m=2048  n=2048  k=2048  ldc=2048  A:8 B:4 bytes  ||native - by value||/||A B^T|| = 8.385e-07
+PASS nvfp4      m=100   n=60    k=40    ldc=100   A:2 B:4 bytes  ||native - by value||/||A B^T|| = 6.121e-08
+PASS nvfp4      m=1000  n=999   k=1000  ldc=1000  A:8 B:8 bytes  ||native - by value||/||A B^T|| = 4.809e-07
+PASS nvfp4      m=384   n=201   k=1024  ldc=1024  A:4 B:4 bytes  ||native - by value||/||A B^T|| = 3.813e-07
+
+ALL PASSED: 0 failed
+exit=0
+
+## testing_mx_native --time
+GPU 0: NVIDIA GB200, compute capability 10.0
+
+Timing, C(2048 x 2048) -= A B^T, k = 2048, FP32 operands and FP32 C, mean of 10:
+  FP64 cublasDgemm                                 0.496 ms      34.6 Tflop/s
+  FP32 cublasSgemm                                 0.299 ms      57.5 Tflop/s
+  FP16 cublasGemmEx (FP16 operands ready)          0.018 ms     980.8 Tflop/s
+  mxfp8, encode one FP64 operand                   0.009 ms      4.15 TB/s
+  mxfp8, encode one FP32 operand                   0.009 ms      2.35 TB/s
+  mxfp8, encode one FP16 operand                   0.009 ms      1.43 TB/s
+  nvfp4, encode one FP64 operand                   0.021 ms      1.69 TB/s
+  nvfp4, encode one FP32 operand                   0.019 ms      1.02 TB/s
+  nvfp4, encode one FP16 operand                   0.018 ms      0.58 TB/s
+  mxfp8, GEMM alone                                0.011 ms    1522.2 Tflop/s
+  mxfp8, encode A and B + GEMM                     0.026 ms     671.0 Tflop/s
+  nvfp4, GEMM alone                                0.014 ms    1209.2 Tflop/s
+  nvfp4, encode A and B + GEMM                     0.046 ms     371.4 Tflop/s
+
+Timing, C(4096 x 4096) -= A B^T, k = 4096, FP32 operands and FP32 C, mean of 10:
+  FP64 cublasDgemm                                 3.791 ms      36.3 Tflop/s
+  FP32 cublasSgemm                                 2.344 ms      58.6 Tflop/s
+  FP16 cublasGemmEx (FP16 operands ready)          0.097 ms    1421.3 Tflop/s
+  mxfp8, encode one FP64 operand                   0.036 ms      4.24 TB/s
+  mxfp8, encode one FP32 operand                   0.019 ms      4.39 TB/s
+  mxfp8, encode one FP16 operand                   0.019 ms      2.65 TB/s
+  nvfp4, encode one FP64 operand                   0.064 ms      2.24 TB/s
+  nvfp4, encode one FP32 operand                   0.042 ms      1.80 TB/s
+  nvfp4, encode one FP16 operand                   0.042 ms      1.01 TB/s
+  mxfp8, GEMM alone                                0.052 ms    2642.4 Tflop/s
+  mxfp8, encode A and B + GEMM                     0.093 ms    1480.5 Tflop/s
+  nvfp4, GEMM alone                                0.046 ms    2998.9 Tflop/s
+  nvfp4, encode A and B + GEMM                     0.148 ms     926.2 Tflop/s
+
+ALL PASSED: 0 failed
+exit=0
+
+## testing_fp8_cast --time
+
+Timing, one 2048 x 2048 tile to FP8 E4M3, mean of 100:
+  FP64 source, unscaled            8 codes per store    15.1 us   1 code per store    48.1 us
+  FP64 source, scale of the tile   8 codes per store    22.7 us   1 code per store    55.6 us
+  FP32 source, unscaled            8 codes per store    15.6 us   1 code per store    48.3 us
+  FP32 source, scale of the tile   8 codes per store    22.6 us   1 code per store    55.4 us
+  FP16 source, unscaled            8 codes per store    15.2 us   1 code per store    48.1 us
+  FP16 source, scale of the tile   8 codes per store    21.5 us   1 code per store    54.4 us
+
+Timing, one 4096 x 4096 tile to FP8 E4M3, mean of 100:
+  FP64 source, unscaled            8 codes per store    38.0 us   1 code per store   150.9 us
+  FP64 source, scale of the tile   8 codes per store    65.1 us   1 code per store   175.7 us
+  FP32 source, unscaled            8 codes per store    25.9 us   1 code per store   144.5 us
+  FP32 source, scale of the tile   8 codes per store    40.0 us   1 code per store   158.3 us
+  FP16 source, unscaled            8 codes per store    26.3 us   1 code per store   146.5 us
+  FP16 source, scale of the tile   8 codes per store    37.9 us   1 code per store   158.7 us
+
+ALL PASSED: 0 failed
+exit=0
+
+## shapes of C the block-scaled GEMMs take (probe/shapes.cu, tile 1024)
+mxfp8, m (rows of A and C) varies: 1:FAIL 2:FAIL 3:FAIL 4:ok 5:FAIL 6:FAIL 7:FAIL 8:ok 12:ok 16:ok 30:FAIL 31:FAIL 32:ok 33:FAIL 34:FAIL 36:ok 100:ok 126:FAIL 127:FAIL 128:ok 129:FAIL 130:FAIL 132:ok 1020:ok 1021:FAIL 1022:FAIL 1023:FAIL 1024:ok
+mxfp8, n (rows of B) varies: 1:ok 2:ok 3:ok 4:ok 5:ok 6:ok 7:ok 8:ok 12:ok 16:ok 30:ok 31:ok 32:ok 33:ok 34:ok 36:ok 100:ok 126:ok 127:ok 128:ok 129:ok 130:ok 132:ok 1020:ok 1021:ok 1022:ok 1023:ok 1024:ok
+nvfp4, m (rows of A and C) varies: 1:FAIL 2:FAIL 3:FAIL 4:ok 5:FAIL 6:FAIL 7:FAIL 8:ok 12:ok 16:ok 30:FAIL 31:FAIL 32:ok 33:FAIL 34:FAIL 36:ok 100:ok 126:FAIL 127:FAIL 128:ok 129:FAIL 130:FAIL 132:ok 1020:ok 1021:FAIL 1022:FAIL 1023:FAIL 1024:ok
+nvfp4, n (rows of B) varies: 1:ok 2:ok 3:ok 4:ok 5:ok 6:ok 7:ok 8:ok 12:ok 16:ok 30:ok 31:ok 32:ok 33:ok 34:ok 36:ok 100:ok 126:ok 127:ok 128:ok 129:ok 130:ok 132:ok 1020:ok 1021:ok 1022:ok 1023:ok 1024:ok
+(FAIL: "cuBLASLt has no block-scaled algorithm"; the rows of C must be a multiple of 4. Commit d2330ea refuses such tile sizes at start-up.)

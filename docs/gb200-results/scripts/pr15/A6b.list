@@ -1,0 +1,12 @@
+hicma-x-pr15/build q3_32768_1024 1.0e-4 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build q3_32768_1024 1.0e-4 online pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build k4_32768_512 1.0e-4 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-mx/build-gsl k4_32768_512 1.0e-4 offline ref_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build k4_16386_1024 1.0e-4 online pr15_mxfp8 --mx_format mxfp8
+hicma-x-pr15/build k4_16386_1024 1.0e-4 online pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build k4_16386_1024 1.0e-4 online pr15_fp8
+hicma-x-pr15/build k4_16386_1024 1.0e-2 offline pr15_mxfp8 --mx_format mxfp8
+hicma-x-pr15/build k4_16386_1024 1.0e-2 offline pr15_nvfp4 --mx_format nvfp4
+hicma-x-pr15/build k4_16386_1024 1.0e-2 offline pr15_fp8
+hicma-x-pr15/build k4_16386_1024 1.0e-2 offline pr15_nofp8 --fp8 0
+hicma-x-pr15/build k4_16386_1024 1.0e-4 online pr15_nofp8 --fp8 0
