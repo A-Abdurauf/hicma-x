@@ -1,0 +1,63 @@
+# Throughput numbers of every campaign, read from the tables of docs/gb200-results (no number is typed here).
+import re, os, collections
+G = os.path.dirname(os.path.abspath(__file__)) + "/.."
+T = G + "/tables/"
+ACC = lambda s: s.replace("1.0e-", "1e-")
+def fl(x):
+    x = x.strip().replace("\\*", "").replace("*", "")
+    return float(x) if x else None
+def mean(s):
+    v = [float(x) for x in s.strip().replace("*", "").split("/")]
+    return sum(v) / len(v)
+
+md = open(G + "/RESULTS_2026-11-29.md").read()
+def table(section, nth=0):
+    body = md.split(section, 1)[1]
+    blocks = re.findall(r"((?:^\| 1e-.*\n)+)", body, re.M)
+    return [[c.strip() for c in l.strip().strip("|").split("|")] for l in blocks[nth].strip().split("\n")]
+# one GPU, 2D Matern, N = 143,360 (1965 MHz): (acc, MODE) -> dict
+ONE = {(r[0], r[1]): dict(up_no=fl(r[2]), pr_no=fl(r[3]), up_fp8=fl(r[5]), pr_fp8=fl(r[6]), pr_mx=fl(r[8]), pr_nv=fl(r[9])) for r in table("### 1.2 One GPU")}
+ONE_ERR = {(r[0], r[1]): dict(no=r[2], fp8=r[3], mx=r[4]) for r in table("### 1.2 One GPU", 1)}
+# four GPUs, 3D squared exponential, N = 286,720
+FOUR3D = {(r[0], r[1]): dict(up_no=fl(r[2]), pr_no=fl(r[3]), up_fp8=fl(r[5]), pr_fp8=fl(r[6]), pr_mx=fl(r[8]), pr_nv=fl(r[9])) for r in table("### 1.1 Four GPUs")}
+
+cast = open(T + "CAST_experiments.txt").read()
+def sect(n):
+    return re.split(r"^## \d+\. ", cast, flags=re.M)[n]
+# four GPUs, 2D Matern, N = 286,720 (section 13)
+FOUR2D = {}
+for l in sect(13).split("\n"):
+    m = re.match(r"(1\.0e-\d)\s+(offline|online)\s+\|(.*)", l)
+    if m:
+        c = [x.strip() for x in m.group(3).split("|")]
+        FOUR2D[(ACC(m.group(1)), m.group(2).upper())] = dict(up_no=mean(c[0]), up_fp8=mean(c[1]), pr_no=mean(c[2]), pr_hp=mean(c[4]), pr_mx=mean(c[5]), mx_both=mean(c[6]), nv_both=mean(c[7]))
+# one GPU, copies kept per tile (section 10), 2D Matern: variant -> (acc, MODE) -> Tflop/s; a repeated row replaces the first one
+CACHE = collections.defaultdict(dict)
+cur = None
+for l in sect(10).split("\n"):
+    if "no low tier, without" in l: cur = ("no_c00", "no_c01")
+    elif "MXFP8 encoded once, without" in l: cur = ("mx_c10", "mx_c11")
+    elif "NVFP4 encoded once, without" in l: cur = ("nv_c10", "nv_c11")
+    m = re.match(r"2D Matern\s+(1\.0e-\d)\s+(offline|online)\s+\S+\s+\|\s*(\S+)\s+\|\s*(\S+)\s+\|", l)
+    if m and cur:
+        CACHE[cur[0]][(ACC(m.group(1)), m.group(2).upper())] = mean(m.group(3)); CACHE[cur[1]][(ACC(m.group(1)), m.group(2).upper())] = mean(m.group(4))
+# 18 November (1200 MHz): one to four GPUs at N = 143,360, 3D squared exponential
+SCAL = {}
+for f, who in (("SC_scaling.txt", "branch"), ("SM_scaling_main.txt", "upstream")):
+    for l in open(T + f):
+        m = re.match(r"3d143k_(1\.0e-\d)_(offline|online)_g(\d)_nofp8(_main)?\s.*Tflops=(\S+)", l)
+        if m and (who == "upstream") == bool(m.group(4)): SCAL[(who, ACC(m.group(1)), m.group(2).upper(), int(m.group(3)))] = float(m.group(5))
+GAINS = [l.strip().split("|") for l in open(G + "/slides/gains.txt") if l.strip()]   # case | low tier | initial | now | gain | relative error (1200 MHz)
+for c, low, ini, now, g, e in GAINS:
+    if low == "none": a, m_ = c.split(); SCAL.setdefault(("upstream", a, m_, 1), float(ini))
+# eight GPUs (30 November): key without the repeat suffix -> list of Tflop/s
+G8 = collections.defaultdict(list)
+for l in open(T + "G8_lines.txt"):
+    if l.startswith("k8_"): G8[re.sub(r"_r\d$", "", l.split()[0])].append(float(re.search(r"Tflops=([0-9.]+)", l).group(1)))
+def g8(mode, tag):
+    v = G8["k8_286720_2048_1.0e-4_%s_%s" % (mode, tag)]
+    return sum(v) / len(v) if v else None
+if __name__ == "__main__":
+    print(len(ONE), len(ONE_ERR), len(FOUR3D), len(FOUR2D), {k: len(v) for k, v in CACHE.items()}, len(SCAL), len(G8))
+    print(ONE[("1e-2", "ONLINE")], FOUR2D[("1e-4", "ONLINE")], CACHE["mx_c11"][("1e-2", "OFFLINE")], CACHE["no_c00"][("1e-2", "OFFLINE")], g8("online", "g8_n2_no"), g8("online", "g4_n1_no"))
+    print(sorted(k for k in SCAL if k[1] == "1e-2"))
