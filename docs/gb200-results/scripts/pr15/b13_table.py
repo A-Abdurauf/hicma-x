@@ -6,7 +6,7 @@ mx-formats; the PR build gives the same digits)."""
 import re, sys, csv, os, collections
 H = os.path.expanduser('~')
 rows = {}
-for l in open(H + '/mx-runs/pr15/B13.txt'):
+for l in open(sys.argv[1] if len(sys.argv) > 1 else H + '/mx-runs/pr15/B13.txt'):
     m = re.match(r'k8_143360_2048_(\S+?)_(offline|online)_(\S+)\s+residual=\S+\s+info=(\S+)\s+DP/SP/HP/low=(\S+)\s+potrf_s=(\S+)\s+Tflops=(\S+)', l)
     if m: rows[(m.group(1), m.group(2), m.group(3))] = dict(info=m.group(4), gemm=m.group(5), t=m.group(6), tf=m.group(7))
 res = {}
