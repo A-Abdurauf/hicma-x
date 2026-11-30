@@ -1,0 +1,12 @@
+k4_40960_2048 1.0e-4 online c1_cache 1 --mx_format mxfp8
+k4_40960_2048 1.0e-4 online c1_nocache 0 --mx_format mxfp8
+k4_32768_1024 1.0e-4 offline c1_cache 1 --mx_format mxfp8
+k4_32768_1024 1.0e-4 online c1_cache 1 --mx_format mxfp8
+k8_40960_2048 1.0e-4 online c1_cache 1 --mx_format mxfp8
+k8_40960_2048 1.0e-2 offline c1_cache 1 --mx_format mxfp8
+k8_40960_2048 1.0e-2 offline c1_nocache 0 --mx_format mxfp8
+k8_40960_2048 1.0e-2 online c1_cache 1 --mx_format mxfp8
+k8_40960_2048 1.0e-2 online c1_nocache 0 --mx_format mxfp8
+k4_32768_1024 1.0e-2 offline c1_cache 1 --mx_format mxfp8
+k4_32768_1024 1.0e-2 offline c1_nocache 0 --mx_format mxfp8
+k4_32768_1024 1.0e-4 online c1_nocache 0 --mx_format mxfp8
