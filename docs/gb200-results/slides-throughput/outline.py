@@ -20,6 +20,7 @@ m4 = FOUR2D[("1e-4", "ONLINE")]
 pr8, pr4, up8 = g8("online", "g8_n2_no"), g8("online", "g4_n1_no"), g8("online", "g8_n2_mainno")
 runs8 = G8["k8_286720_2048_1.0e-4_online_g8_n2_no"]
 off = g8("offline", "g8_n2_no") / g8("offline", "g4_n1_no")
+mx405, no405, up405, upf405, off405 = (g8("online", "g8_n2_mxfp8", 405504), g8("online", "g8_n2_no", 405504), g8("online", "g8_n2_mainno", 405504), g8("online", "g8_n2_mainfp8", 405504), g8("offline", "g8_n2_no", 405504))
 sc = [SCAL[("branch", a, m, 4)] / SCAL[("branch", a, m, 1)] for a, m in (("1e-2", "OFFLINE"), ("1e-4", "ONLINE"), ("1e-6", "OFFLINE"))]
 T = "HiCMA-X on GB200: throughput"
 S = [
@@ -66,9 +67,9 @@ S = [
       caption=f"**Figure 5**  N = 286,720, 1e-4 ONLINE: upstream {m4['up_no']:.0f}, pull request {m4['pr_no']:.0f}, with the FP16 copy {m4['pr_hp']:.0f}, with MXFP8 codes too {m4['mx_both']:.0f} Tflop/s.",
       notes="The copies help ONLINE at 1e-4 and 1e-6 (plus 3 to 10 percent) and do nothing OFFLINE at 1e-6 and 1e-8, where almost no GEMM runs below FP32. NVFP4 with both copies is below MXFP8 with both: fewer GEMMs qualify for it."),
  dict(layout="Section", title="Eight GPUs"),
- dict(layout="Key result", mode="dark", topic="Peak", figure=f"{pr8:,.0f}", statement="Tflop/s on eight GB200: pull request 15, ONLINE at 1e-4, N = 286,720",
-      caption=f"2D Matérn, no low tier, mean of three runs ({min(runs8):,.0f} to {max(runs8):,.0f}). Four GPUs in the same job: {pr4:.0f}. Upstream on eight: {up8:,.0f}. Relative error not measured at this size.",
-      notes="Two nodes, gb200-001 and gb200-002, one MPI rank with four GPUs and 144 cores each. With MXFP8 as the low tier: 1,140 and 1,196 Tflop/s; upstream with its FP8 per tile: 1,035. The paper reached 1 Pflop/s on eight GH200 nodes at N = 405,504."),
+ dict(layout="Key result", mode="dark", topic="Peak", figure=f"{mx405:,.0f}", statement="Tflop/s on eight GB200: pull request 15 with MXFP8, ONLINE at 1e-4, N = 405,504",
+      caption=f"2D Matérn. No low tier: {no405:,.0f}. Upstream: {up405:,.0f} without a low tier, {upf405:.0f} with FP8 per tile. At N = 286,720: {pr8:,.0f}, against {pr4:.0f} on four GPUs. Relative error not measured at these sizes.",
+      notes=f"Two nodes, gb200-001 and gb200-002, one MPI rank with four GPUs and 144 cores each. N = 405,504 is 198 by 198 tiles and 1,274,196 GEMMs, the size of the paper's 1 Pflop/s run on eight GH200 nodes (a different matrix there). Means of two runs: MXFP8 1,316 and 1,341, no low tier 1,284 and 1,269; upstream one run each. One node cannot hold this size (about N = 290,000 in host memory); two nodes used 1,098 GiB each of 1,704. OFFLINE at this size: {off405:.0f} Tflop/s with and without MXFP8, lower than at N = 286,720 (811); not looked into. At N = 344,064, no low tier: {g8('online', 'g8_n2_no', 344064):,.0f}."),
  dict(layout="Figure", title="Four against eight GPUs at 1e-4", topic="Scaling", image="fig6_eight.png",
       caption=f"**Figure 6**  Eight over four GPUs, pull request without a low tier: {off:.2f} OFFLINE, {pr8 / pr4:.2f} ONLINE. Same relative error as one rank.",
       notes="Four GPUs split two and two over the nodes gave 799 Tflop/s ONLINE, more than four GPUs in one node (718 and 740): the network is not the limit, one process driving four GPUs is. Relative errors of two ranks and one rank have the same digits in 12 of 12 pairs at N = 32,768 to 57,344, for example 3.70e-06 with MXFP8 ONLINE and 2.05e-06 without a low tier at N = 57,344."),
@@ -79,11 +80,11 @@ S = [
  dict(layout="Section", title="Summary"),
  dict(layout="Title and content", title="What the throughput runs show", topic="Findings",
       bullets=["The casts are the gain over upstream", ["Up to 1.42 times without a low tier, 2.14 with FP8 per tile"], "No low tier beats FP16 alone", "Copies kept per tile add up to 19% at loose accuracy",
-               "At 1e-6 and tighter, FP32 and FP64 GEMMs set the time", "Eight GPUs: 1.18 Pflop/s, 1.6 to 1.9 times four"],
-      notes="On four GPUs the pull request is 1.02 to 1.12 times upstream without a low tier and 1.06 to 1.32 with FP8 per tile; on eight 1.02 ONLINE and 1.06 OFFLINE, and MXFP8 is 1.13 and 1.07 times upstream's FP8 per tile. Relative errors are those of upstream on unchanged options."),
+               "At 1e-6 and tighter, FP32 and FP64 GEMMs set the time", f"Eight GPUs: {mx405 / 1000:.2f} Pflop/s at N = 405,504"],
+      notes="Eight GPUs over four at N = 286,720: 1.6 times ONLINE and 1.9 times OFFLINE. On four GPUs the pull request is 1.02 to 1.12 times upstream without a low tier and 1.06 to 1.32 with FP8 per tile; on eight 1.02 ONLINE and 1.06 OFFLINE, and MXFP8 is 1.13 and 1.07 times upstream's FP8 per tile. Relative errors are those of upstream on unchanged options."),
  dict(layout="Title and content", title="Next steps", topic="Next",
       bullets=["Propose the PaRSEC fix to its maintainers", "Free the tile copies after their panel", ["From 50 to 80 GiB per GPU to a few GiB (estimate)"],
-               "Eight GPUs at 1e-6 and 1e-8, and larger matrices", "TRSM: about half of the GPU stream time", "Pull request text: it has run on Blackwell"],
+               "Eight GPUs at 1e-6 and 1e-8", "TRSM: about half of the GPU stream time", "Pull request text: it has run on Blackwell"],
       notes="The pull request is still a draft and its description still says it was not run on Blackwell. Upstream CI on it waits for a maintainer's approval."),
  dict(layout="Closing", title="Questions?", contact=["Abdurauf Abdurakhmanov", ["ACCL, KAUST"]]),
 ]

@@ -54,8 +54,8 @@ for c, low, ini, now, g, e in GAINS:
 G8 = collections.defaultdict(list)
 for l in open(T + "G8_lines.txt"):
     if l.startswith("k8_"): G8[re.sub(r"_r\d$", "", l.split()[0])].append(float(re.search(r"Tflops=([0-9.]+)", l).group(1)))
-def g8(mode, tag):
-    v = G8["k8_286720_2048_1.0e-4_%s_%s" % (mode, tag)]
+def g8(mode, tag, n=286720):
+    v = G8["k8_%d_2048_1.0e-4_%s_%s" % (n, mode, tag)]
     return sum(v) / len(v) if v else None
 if __name__ == "__main__":
     print(len(ONE), len(ONE_ERR), len(FOUR3D), len(FOUR2D), {k: len(v) for k, v in CACHE.items()}, len(SCAL), len(G8))

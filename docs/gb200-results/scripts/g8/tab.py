@@ -55,3 +55,17 @@ for lab, k, ref, src in cmp:
     same += e(k) == ref
     print(f"{lab:46s} | {e(k):>12s} | {ref:>12s} | {src}")
 print(f"identical digits in {same} of {len(cmp)} pairs")
+print()
+print('Larger matrices on 8 GPUs, accuracy 1e-4, Tflop/s (factorization time in s). No 4-GPU control: one node holds N = 290k at most in host memory;')
+print('two nodes used 996 GiB each at N = 344,064 and 1,098 GiB each at N = 405,504, of 1,704 GiB.')
+import re as _re
+tm = collections.defaultdict(list)
+for l in open(sys.argv[1]):
+    if l.startswith('k8_'): tm[_re.sub(r'_r[0-9]$', '', l.split()[0])].append(float(_re.search(r'potrf_s=([0-9.]+)', l).group(1)))
+for n in ('344064', '405504'):
+    for mode in ('online', 'offline'):
+        q = f'k8_{n}_2048_1.0e-4_{mode}_'
+        for lab, k in (('PR, no low tier', 'g8_n2_no'), ('PR, MXFP8', 'g8_n2_mxfp8'), ('upstream, no low tier', 'g8_n2_mainno'), ('upstream, FP8 per tile', 'g8_n2_mainfp8')):
+            if q + k in runs: print(f"N = {int(n):,}  {mode:8s} {lab:24s} | {v(q + k):>14s} | {'/'.join('%.1f' % x for x in tm[q + k]):>10s} s | {res[q + k][1]}")
+q = 'k8_405504_2048_1.0e-4_online_'
+print(f"N = 405,504 ONLINE: PR MXFP8 / PR no low tier = {rat(q+'g8_n2_mxfp8', q+'g8_n2_no')}, PR / upstream without a low tier = {rat(q+'g8_n2_no', q+'g8_n2_mainno')}, PR MXFP8 / upstream FP8 per tile = {rat(q+'g8_n2_mxfp8', q+'g8_n2_mainfp8')}")

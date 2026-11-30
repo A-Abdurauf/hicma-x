@@ -52,3 +52,13 @@ k8_32768_1024_1.0e-4_online_np2local_main_no residual=2.476852e-06 info=0      D
 k8_32768_1024_1.0e-4_offline_np2local_main_fp8 residual=6.894589e-07 info=0      DP/SP/HP/low=0/2456/2473/31         potrf_s=0.35147   Tflops=33.950365  CORRECT  -                            wall_s=90      -
 k8_32768_1024_1.0e-4_offline_np1local_main_fp8 residual=6.894589e-07 info=0      DP/SP/HP/low=0/2456/2473/31         potrf_s=0.24896   Tflops=47.111568  CORRECT  -                            wall_s=58      -
 k8_32768_1024_1.0e-4_offline_np2local_no     residual=6.703532e-07 info=0      DP/SP/HP/low=0/2456/2504/0          potrf_s=0.34944   Tflops=34.152833  CORRECT  -                            wall_s=92      -
+# stage5 (8 GPUs at N = 344,064 and N = 405,504, the size of the paper's 1 Pflop/s run; peak host memory 1,098 GiB per node of 1,704)
+k8_344064_2048_1.0e-4_online_g8_n2_no        residual=0.000000e+00 info=0      DP/SP/HP/low=0/12231/763985/0       potrf_s=10.70153  Tflops=1268.682508 -        -                            wall_s=64      -
+k8_405504_2048_1.0e-4_online_g8_n2_no_r1     residual=0.000000e+00 info=0      DP/SP/HP/low=0/16983/1257213/0      potrf_s=17.31524  Tflops=1283.622851 -        -                            wall_s=88      -
+k8_405504_2048_1.0e-4_online_g8_n2_mxfp8_r1  residual=0.000000e+00 info=0      DP/SP/HP/low=0/16983/258325/998888  potrf_s=16.88737  Tflops=1316.145543 -        DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=87      -
+k8_405504_2048_1.0e-4_online_g8_n2_mainno    residual=0.000000e+00 info=0      DP/SP/HP/low=0/16983/1257213/0      potrf_s=17.66272  Tflops=1258.369961 -        -                            wall_s=88      -
+k8_405504_2048_1.0e-4_online_g8_n2_no_r2     residual=0.000000e+00 info=0      DP/SP/HP/low=0/16983/1257213/0      potrf_s=17.51789  Tflops=1268.773598 -        -                            wall_s=88      -
+k8_405504_2048_1.0e-4_online_g8_n2_mxfp8_r2  residual=0.000000e+00 info=0      DP/SP/HP/low=0/16983/258325/998888  potrf_s=16.56901  Tflops=1341.434935 -        DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=86      -
+k8_405504_2048_1.0e-4_offline_g8_n2_no       residual=0.000000e+00 info=0      DP/SP/HP/low=0/612110/662086/0      potrf_s=41.34310  Tflops=537.604414 -        -                            wall_s=110     -
+k8_405504_2048_1.0e-4_offline_g8_n2_mxfp8    residual=0.000000e+00 info=0      DP/SP/HP/low=0/612110/618121/43965  potrf_s=41.34132  Tflops=537.627599 -        DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=110     -
+k8_405504_2048_1.0e-4_online_g8_n2_mainfp8   residual=0.000000e+00 info=0      DP/SP/HP/low=0/16983/258324/998889  potrf_s=26.77631  Tflops=830.071068 -        -                            wall_s=97      -

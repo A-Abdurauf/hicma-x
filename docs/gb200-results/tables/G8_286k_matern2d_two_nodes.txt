@@ -56,3 +56,14 @@ N = 32,768 tile 1024, OFFLINE, no low tier     | 6.703532e-07 | 6.703532e-07 | t
 N = 32,768 tile 1024, ONLINE, MXFP8            | 4.987568e-06 | 4.987568e-06 | this batch, one node, 2 x 2 GPUs
 N = 32,768 tile 1024, OFFLINE, upstream FP8    | 6.894589e-07 | 6.894589e-07 | this batch, one node, 2 x 2 GPUs
 identical digits in 12 of 12 pairs
+
+Larger matrices on 8 GPUs, accuracy 1e-4, Tflop/s (factorization time in s). No 4-GPU control: one node holds N = 290k at most in host memory;
+two nodes used 996 GiB each at N = 344,064 and 1,098 GiB each at N = 405,504, of 1,704 GiB.
+N = 344,064  online   PR, no low tier          |         1268.7 |       10.7 s | 0/12231/763985/0
+N = 405,504  online   PR, no low tier          |  1283.6/1268.8 |  17.3/17.5 s | 0/16983/1257213/0
+N = 405,504  online   PR, MXFP8                |  1316.1/1341.4 |  16.9/16.6 s | 0/16983/258325/998888
+N = 405,504  online   upstream, no low tier    |         1258.4 |       17.7 s | 0/16983/1257213/0
+N = 405,504  online   upstream, FP8 per tile   |          830.1 |       26.8 s | 0/16983/258324/998889
+N = 405,504  offline  PR, no low tier          |          537.6 |       41.3 s | 0/612110/662086/0
+N = 405,504  offline  PR, MXFP8                |          537.6 |       41.3 s | 0/612110/618121/43965
+N = 405,504 ONLINE: PR MXFP8 / PR no low tier = 1.04, PR / upstream without a low tier = 1.01, PR MXFP8 / upstream FP8 per tile = 1.60
