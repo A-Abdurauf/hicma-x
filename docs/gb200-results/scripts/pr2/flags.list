@@ -1,0 +1,8 @@
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_emu0 --fp8 0 --gemm_emulation 0
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_emu1 --fp8 0 --gemm_emulation 1
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_emu2 --fp8 0 --gemm_emulation 2
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_emu3 --fp8 0 --gemm_emulation 3
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_emu5 --fp8 0 --gemm_emulation 5
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_emu6 --fp8 0 --gemm_emulation 6
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_emu7 --fp8 0 --gemm_emulation 7
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 online pr2_emu5 --fp8 0 --gemm_emulation 5

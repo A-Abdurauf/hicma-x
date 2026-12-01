@@ -1,0 +1,8 @@
+hicma-x-int/build-cp k8_40960_2048 1.0e-2 online pr2_cp1 --fp8 0 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_cp1 --fp8 0 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_mx_cp3 --mx_format mxfp8 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-2 offline pr2_mx_cp3 --mx_format mxfp8 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_mx_cp2 --mx_format mxfp8 --tile_copies 2 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_cp2_nomx --fp8 0 --tile_copies 2 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_nv_cp3 --mx_format nvfp4 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_cp3_limit1 --mx_format mxfp8 --tile_copies 3 --tile_copies_mem 1 -- -mca device_cuda_memory_use 80

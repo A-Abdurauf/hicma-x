@@ -1,0 +1,16 @@
+hicma-x-int/build-cp k8_40960_2048 1.0e-2 offline pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-2 offline pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-2 online pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-2 online pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 offline pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 offline pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-4 online pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-6 offline pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-6 offline pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-6 online pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-6 online pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 offline pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 online pr2_T_no_cp --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_40960_2048 1.0e-8 online pr2_T_mx_cp --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
