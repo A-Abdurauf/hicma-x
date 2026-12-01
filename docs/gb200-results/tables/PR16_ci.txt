@@ -1,0 +1,29 @@
+# The job of .github/workflows/ci.yml (CPU-only build, scripts/test_CI.sh) on the head of pull request 16 (mx-native-copies b6c2145), gb200-004, 1 December 2026.
+# Copy of the tree without build directories, the PaRSEC two-node patch reversed. Script: scripts/cfg2/job_ci16b.sh with ~/mx-runs/pr15/ci_cpu.sh.
+configure exit=0
+build exit=0
+test_CI exit=0
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: Statistics-2d-sqexp
+[SUCCESS] Test 'Statistics-2d-sqexp' completed successfully
+[INFO] Running test: TRMM-FP64
+[SUCCESS] Test 'TRMM-FP64' completed successfully
+[INFO] Running test: TRMM-adaptive
+[SUCCESS] Test 'TRMM-adaptive' completed successfully
+[INFO] Running test: TRMM-adaptive-stochastic-rounding
+[SUCCESS] Test 'TRMM-adaptive-stochastic-rounding' completed successfully
+[INFO] Running test: Statistics-3d-exp
+[SUCCESS] Test 'Statistics-3d-exp' completed successfully
+[INFO] Running test: 3D-RBF-Mesh-Coordinates-Virus
+[SUCCESS] Test '3D-RBF-Mesh-Coordinates-Virus' completed successfully
+[INFO] Running test: Climate-emulator
+-- Factorization is suspicious (info = 1) ! 
+[SUCCESS] Test 'Climate-emulator' completed successfully
+[SUCCESS] All available tests completed!
