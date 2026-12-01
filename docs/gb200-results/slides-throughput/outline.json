@@ -111,7 +111,7 @@
    "topic": "FP64 tier",
    "bullets": [
     "In the option: bits 1 and 4 of --gemm_emulation",
-    "cuBLAS chooses the number of mantissa bits per GEMM",
+    "cuBLAS computes the number of mantissa bits at run time",
     [
      "Enough for the accuracy of FP64: nothing to gain in error"
     ],
@@ -121,7 +121,7 @@
     ],
     "Not in the six configurations: they use mask 2"
    ],
-   "notes": "The Ozaki scheme converts the FP64 operands to fixed point and cuts them in slices of a few bits; products of slices are exact on integer tensor cores and are added up in FP64. The number of slices follows from the number of mantissa bits kept. The option does not choose it: it leaves cuBLAS's default, dynamic mantissa control, which computes the number of bits of each GEMM at run time so that the result is at least as accurate as the FP64 GEMM (header: library_types.h). So the scheme is for throughput only. With the default strategy cuBLAS does not emulate at 2,048 x 2,048 because it expects no gain (mask 3: 53 OFFLINE and 115 ONLINE, as mask 2); with the eager strategy (mask 7) it does: 55 and 96 Tflop/s against 53 and 113 with mask 2 (N = 143,360, no tier below FP16, same batch). Kernel alone at 2,048: 495 microseconds native, 495 to 606 emulated on one stream, 362 with 8 streams; a mantissa capped at 24 or 32 bits is no faster. At 4,096 the kernel gained 1.5 to 1.8 times with one set of operands and nothing with another. Relative error at N = 40,960, 1e-8 OFFLINE: 4.86e-09 with mask 2 or 3, 4.69e-09 with mask 7."
+   "notes": "The Ozaki scheme converts the FP64 operands to fixed point and cuts them in slices of a few bits; products of slices are exact on integer tensor cores and are added up in FP64. The number of slices follows from the number of mantissa bits kept. The option does not choose it: it leaves cuBLAS's default, dynamic mantissa control, which computes the number of bits at run time so that the result is at least as accurate as the FP64 GEMM (header: library_types.h). So the scheme is for throughput only. With the default strategy cuBLAS does not emulate at 2,048 x 2,048 because it expects no gain (mask 3: 53 OFFLINE and 115 ONLINE, as mask 2); with the eager strategy (mask 7) it does: 55 and 96 Tflop/s against 53 and 113 with mask 2 (N = 143,360, no tier below FP16, same batch). Kernel alone at 2,048: 495 microseconds native, 495 to 606 emulated on one stream, 362 with 8 streams; a mantissa capped at 24 or 32 bits is no faster. At 4,096 the kernel gained 1.5 to 1.8 times with one set of operands and nothing with another. Relative error at N = 40,960, 1e-8 OFFLINE: 4.86e-09 with mask 2 or 3, 4.69e-09 with mask 7."
   },
   {
    "layout": "Section",
@@ -207,6 +207,14 @@
    "notes": "Five bars per accuracy: upstream and pull request 15 without a low tier, the same with the FP16 copy kept, pull request 15 with MXFP8, and MXFP8 with its codes and the FP16 copy kept. The copies help ONLINE at 1e-4 and 1e-6 (plus 3 to 10 percent) and do nothing OFFLINE at 1e-6 and 1e-8, where almost no GEMM runs below FP32. These runs are without the emulated FP32 GEMM."
   },
   {
+   "layout": "Figure",
+   "title": "Four GPUs: Tuned against Tuned-MX",
+   "topic": "Tuned and MX",
+   "image": "fig15_g4_tuned_mx.png",
+   "caption": "**Figure 8**  1e-6 ONLINE: Tuned 728, Tuned-MX 752 Tflop/s; 1e-4 OFFLINE: 752 and 750.",
+   "notes": "Branch mx-native-copies on the 4 GPUs of one node, N = 286,720, one run at a time, clock set to 1,965 MHz, no residual check at this size. OFFLINE and ONLINE: at 1e-2, Tuned fails and fails, Tuned-MX 1185 and 819; at 1e-4, Tuned 752 and fails, Tuned-MX 750 and 814; at 1e-6, Tuned 437 and 728, Tuned-MX 437 and 752; fails = positive definiteness lost with the unscaled FP8. Pull request 15 alone at 1e-4: 418 OFFLINE and 774 ONLINE. With the copies PaRSEC has 50 percent of the GPU memory and the copies up to 80 GiB per GPU. In the OFFLINE runs at 1e-4 and 1e-6, where the emulated FP32 GEMMs dominate, the GPUs reach 1.13 to 1.17 kW of their 1.2 kW limit and lower their clock by themselves for 10 to 20 seconds per run; the numbers include that."
+  },
+  {
    "layout": "Section",
    "title": "Eight GPUs and weak scaling"
   },
@@ -224,7 +232,7 @@
    "title": "Four against eight GPUs at N = 286,720",
    "topic": "Scaling",
    "image": "fig8_eight_acc.png",
-   "caption": "**Figure 8**  Eight over four GPUs, pull request without a low tier: 1.61, 1.79 and 1.94 ONLINE at 1e-4, 1e-6 and 1e-8; 1.94 to 1.96 OFFLINE.",
+   "caption": "**Figure 9**  Eight over four GPUs, pull request without a low tier: 1.61, 1.79 and 1.94 ONLINE at 1e-4, 1e-6 and 1e-8; 1.94 to 1.96 OFFLINE.",
    "notes": "Cast in every GEMM, no copies. Four GPUs split two and two over the nodes gave 799 Tflop/s ONLINE at 1e-4, more than four GPUs in one node (718 and 740): the network is not the limit, one process driving four GPUs is. The pull request is 1.02 to 1.04 times upstream ONLINE and 1.00 to 1.06 OFFLINE on eight GPUs; MXFP8 equals no low tier at 1e-6 and 1e-8. Relative errors of two ranks and one rank have the same digits in 12 of 12 pairs at N = 32,768 to 57,344."
   },
   {
@@ -248,7 +256,7 @@
    "title": "Weak scaling, as Fig. 9 of the paper",
    "topic": "Weak scaling",
    "image": "fig9_weak.png",
-   "caption": "**Figure 9**  ONLINE at 1e-4 on the largest matrices: 263, 764 and 1,312 Tflop/s on 1, 4 and 8 GPUs; 7.3, 5.1 and 4.3 times FP64.",
+   "caption": "**Figure 10**  ONLINE at 1e-4 on the largest matrices: 263, 764 and 1,312 Tflop/s on 1, 4 and 8 GPUs; 7.3, 5.1 and 4.3 times FP64.",
    "notes": "The sizes are those of the paper's figure (Vista, GH200): 32,768 to 147,456 on one GPU, to 262,144 on four, 45,056 to 405,504 on eight. Matrix: 3D squared exponential, tile 2,048, low tier MXFP8, cast in every GEMM, one run each. Peak FP64 is the measured cuBLAS DGEMM rate of one GPU at n = 16,384, 37.1 Tflop/s, times the number of GPUs. The FP64 line is a run at requested accuracy 1e-16: every GEMM is in FP64 at N = 40,960 (residual 9.0e-16), but at the large sizes 13 percent of them still fall below FP64, which is why the line reaches the peak; a strict FP64-only run is still to do. ONLINE over OFFLINE at the largest sizes: 2.1, 1.8, 1.4 on one GPU; 1.2, 1.8, 1.6 on four; 1.0, 1.6, 1.6 on eight (1e-4, 1e-6, 1e-8)."
   },
   {

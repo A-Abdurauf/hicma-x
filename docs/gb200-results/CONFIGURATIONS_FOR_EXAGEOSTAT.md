@@ -101,6 +101,19 @@ Where the gain comes from (Tflop/s, OFFLINE / ONLINE):
 
 Pull request 15 gives the casts; the emulation gives the FP32 GEMMs on tensor cores, which carries the gain at 1e-4 and tighter; the copies add at loose accuracy. The column with the FP16 copy only is Tuned-MX on the footing of Tuned, whose FP8 codes are not kept. The column of pull request 15 is from a batch of 30 November on gb200-002 at the same clock.
 
+On four GPUs (N = 286,720, one node, every valid run in Tflop/s; no residual check at this size):
+
+| Requested | Mode | Tuned | Tuned-MX |
+|---|---|---|---|
+| 1e-2 | OFFLINE | fails | 1209.5/1140.3/1204.8 |
+| 1e-2 | ONLINE | fails | 844.2/793.2/819.0 |
+| 1e-4 | OFFLINE | 754.0/749.4 | 751.9/751.5/746.5 |
+| 1e-4 | ONLINE | fails | 839.2/793.2/809.2 |
+| 1e-6 | OFFLINE | 435.9/438.2 | 438.0/436.6/436.7 |
+| 1e-6 | ONLINE | 762.9/692.2 | 751.7/742.8/762.3 |
+
+On eight GPUs the two were not run yet; pull request 15 without the two new options reached 1,285 to 1,341 Tflop/s at N = 405,504, ONLINE at 1e-4.
+
 ## 6. The two emulations of `--gemm_emulation`
 
 Bit 2, FP32 by three BF16 pieces: for accuracy and for speed. `cublasSgemm` does not use tensor cores, and on a GB200 it adds the 2,048 products of an entry in one pass: every addition rounds the running sum to 24 bits, so the error grows with the tile size. The emulation converts each operand into three BF16 values of 8 significant bits each, multiplies the nine combinations as BF16 GEMMs on tensor cores and combines the nine results; the product of two 8-bit pieces has 16 bits and is exact in FP32. Measured at 2048 x 2048: 108 us against 294 us, and an error against the exact product of 1.57e-07 against 5.99e-07, which is the error `cublasSgemm` has when its sum is taken in four chunks. How cuBLAS orders the sums inside was not inspected; the errors are measured.

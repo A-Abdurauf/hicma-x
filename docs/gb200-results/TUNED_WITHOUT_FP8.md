@@ -20,11 +20,11 @@ Four GPUs, N = 286,720, Tflop/s of every run (no residual check at this size), w
 
 | Requested | Mode | without FP8, copy kept | without FP8, no copies | Tuned-MX, copies kept | Tuned-MX, no copies |
 |---|---|---|---|---|---|
-| 1e-2 | OFFLINE | 1247.0/1180.5 | 1137.2 | 1209.5/1140.3 | 1096.2 |
-| 1e-2 | ONLINE | 797.2/807.4 | 757.2 | 844.2/793.2 | 787.4 |
-| 1e-4 | OFFLINE | 749.3/748.1 | 725.5 | 751.9/751.5 | 727.4 |
-| 1e-4 | ONLINE | 820.8/780.8 | 772.6 | 839.2/793.2 | 765.3 |
-| 1e-6 | OFFLINE | 437.9/438.0 | 435.3 | 438.0/436.6 | 435.3 |
-| 1e-6 | ONLINE | 756.1/814.8 | 776.2 | 751.7/742.8 | 748.1 |
+| 1e-2 | OFFLINE | 1247.0/1180.5 | 1137.2 | 1209.5/1140.3/1204.8 | 1096.2 |
+| 1e-2 | ONLINE | 797.2/807.4 | 757.2 | 844.2/793.2/819.0 | 787.4 |
+| 1e-4 | OFFLINE | 749.3/748.1 | 725.5 | 751.9/751.5/746.5 | 727.4 |
+| 1e-4 | ONLINE | 820.8/780.8 | 772.6 | 839.2/793.2/809.2 | 765.3 |
+| 1e-6 | OFFLINE | 437.9/438.0 | 435.3 | 438.0/436.6/436.7 | 435.3 |
+| 1e-6 | ONLINE | 756.1/814.8 | 776.2 | 751.7/742.8/762.3 | 748.1 |
 
 Source lines: `tables/CFG2_configurations_lines.txt`, `tables/PR2_emulation_and_copies_lines.txt`, `tables/G4T_tuned_mx_lines.txt`, `tables/CFG2_g4_lines.txt`.

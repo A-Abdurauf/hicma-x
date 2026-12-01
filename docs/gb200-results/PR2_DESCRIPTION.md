@@ -66,6 +66,19 @@ Tflop/s at N = 143,360, OFFLINE / ONLINE, one run each:
 
 The emulation carries the gain at 1e-4 and tighter, the copies at loose accuracy. With the emulated FP32 GEMMs a GPU draws up to 1.19 kW of its 1.2 kW limit and lowers its clock by itself for seconds at a time; the numbers include that.
 
+Four GPUs of one node, N = 286,720, Tflop/s of every valid run (no residual check at this size):
+
+| Requested | Mode | Tuned | Tuned-MX |
+|---|---|---|---|
+| 1e-2 | OFFLINE | fails | 1210/1140/1205 |
+| 1e-2 | ONLINE | fails | 844/793/819 |
+| 1e-4 | OFFLINE | 754/749 | 752/752/747 |
+| 1e-4 | ONLINE | fails | 839/793/809 |
+| 1e-6 | OFFLINE | 436/438 | 438/437/437 |
+| 1e-6 | ONLINE | 763/692 | 752/743/762 |
+
+Pull request 15 alone at 1e-4: 418 OFFLINE, 774 ONLINE.
+
 ## Checks
 
 - `tests/testing_mx_quant`, `testing_mx_native` and `testing_fp8_cast` pass.

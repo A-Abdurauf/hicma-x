@@ -11,7 +11,9 @@ ft = lambda v: "fails" if v is None else v if v == NR else f"{v:.1f}"
 def pairs(fn, names, fmt): return "\n".join(f"| {a} | " + " | ".join(f"{fmt(fn(a, 'OFFLINE', n))} / {fmt(fn(a, 'ONLINE', n))}" for n in names) + " |" for a in A)
 g4 = lambda a, mo, k: "/".join(f"{x:.0f}" for x in G4T[(a, mo, k)]) if G4T.get((a, mo, k)) else "fails"
 has_g4 = any(k[2] == "T_fp8u" for k in G4T)
-g4txt = ("\nFour GPUs of one node, N = 286,720, Tflop/s of every valid run (Tuned / Tuned-MX): " + "; ".join(f"{a} {mo}: {g4(a, mo, 'T_fp8u')} / {g4(a, mo, 'MX_cp')}" for a in ("1e-2", "1e-4", "1e-6") for mo in MO) + ". Pull request 15 alone at 1e-4: 418 OFFLINE, 774 ONLINE.\n") if has_g4 else ""
+g4txt = ("\nFour GPUs of one node, N = 286,720, Tflop/s of every valid run (no residual check at this size):\n\n| Requested | Mode | Tuned | Tuned-MX |\n|---|---|---|---|\n"
+         + "\n".join(f"| {a} | {mo} | {g4(a, mo, 'T_fp8u')} | {g4(a, mo, 'MX_cp')} |" for a in ("1e-2", "1e-4", "1e-6") for mo in MO)
+         + "\n\nPull request 15 alone at 1e-4: 418 OFFLINE, 774 ONLINE.\n") if has_g4 else ""
 
 text = f"""# Title
 
