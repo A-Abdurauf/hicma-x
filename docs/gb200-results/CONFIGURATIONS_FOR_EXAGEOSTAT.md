@@ -23,7 +23,10 @@ All configurations share
     --band_dense_dp 1000 --adaptive_decision 1 --adaptive_memory 1 --gpus <1|2|4>
 ```
 
-and differ in the following flags. Every flag is a field of the same name in `hicma_parsec_params_t`, set by the option parser.
+The matrix of every number in this note is the 2D Matern covariance with medium correlation: sigma 1, beta 0.1, nu 0.5. In the test driver that is
+`--kind_of_problem 8 --sigma 1 --beta 0.1 --nu 0.5` (needs a build with GSL). Weak (beta 0.03) and strong (beta 0.3) correlation were not run.
+
+The configurations differ in the following flags. Every flag is a field of the same name in `hicma_parsec_params_t`, set by the option parser.
 
 | # | Configuration | Code | Flags added |
 |---|---|---|---|
@@ -53,7 +56,7 @@ What each flag does:
 
 ## 4. Accuracy: relative error ||A - L L^T|| / ||A||
 
-2D Matern (sigma 1, beta 0.1, nu 0.5), N = 40,960, tile 2048. Measured; lower is better.
+2D Matern, medium correlation (sigma 1, beta 0.1, nu 0.5), N = 40,960, tile 2048. Measured; lower is better.
 
 | Requested | B1 no low tier | B2 no low tier | T1 | T2 | T3 (MX) | T4 (MX) |
 |---|---|---|---|---|---|---|
@@ -72,7 +75,7 @@ What each flag does:
 
 ## 5. Throughput (Tflop/s), GPU clock at its maximum (1965 MHz)
 
-Measured without `--gemm_emulation` (PR 15 as it is), 2D Matern. "upstream" is the baseline code with `--fp8 0`.
+Measured without `--gemm_emulation` (PR 15 as it is), 2D Matern with medium correlation. "upstream" is the baseline code with `--fp8 0`.
 
 | GPUs, N | Requested | Mode | upstream | PR 15, no low tier | PR 15, MXFP8 |
 |---|---|---|---|---|---|
@@ -100,4 +103,4 @@ Two GPUs were not run at the full clock yet.
 
 ## 7. Plan for the tests after the integration
 
-For each of B1, B2, T1 to T4: accuracies 1e-2, 1e-4, 1e-6, 1e-8 on 1, 2, 4 and 8 GPUs at the weak-scaling sizes N = 143,360 / 204,800 / 286,720 / 405,504, with the relative error at N = 40,960, and the accuracy pushed down (1e-9 and tighter) until the error stops following the request.
+For each of B1, B2, T1 to T4: accuracies 1e-2, 1e-4, 1e-6, 1e-8 on 1, 2, 4 and 8 GPUs, with the matrix growing with the number of GPUs so that each GPU holds the same share of it (N = 143,360 / 204,800 / 286,720 / 405,504; this is unrelated to the correlation, which stays medium), with the relative error at N = 40,960, and the accuracy pushed down (1e-9 and tighter) until the error stops following the request.
