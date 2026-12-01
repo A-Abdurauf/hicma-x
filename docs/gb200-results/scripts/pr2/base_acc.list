@@ -1,0 +1,8 @@
+hicma-x-main/build-gsl k8_40960_2048 1.0e-2 offline base_unscaled --fp8_scaling 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-2 online base_unscaled --fp8_scaling 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 offline base_unscaled --fp8_scaling 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 online base_unscaled --fp8_scaling 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-6 offline base_unscaled --fp8_scaling 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-6 online base_unscaled --fp8_scaling 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-8 offline base_unscaled --fp8_scaling 0
+hicma-x-main/build-gsl k8_40960_2048 1.0e-8 online base_unscaled --fp8_scaling 0
