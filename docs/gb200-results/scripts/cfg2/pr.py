@@ -90,4 +90,7 @@ The emulation carries the gain at 1e-4 and tighter, the copies at loose accuracy
 - Eight GPUs (two nodes) were not run with the two options yet.
 """
 open(os.path.join(G, "PR2_DESCRIPTION.md"), "w").write(text)
+# the description alone, for "Copy raw file" on GitHub: nothing to select or trim before pasting it into the pull request
+body = text.split("# Description\n\n", 1)[1].rstrip("\n") + "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01K9KajxKmGhF9txY7epDjnK\n"
+open(os.path.join(G, "PR16_BODY.md"), "w").write(body)
 print("written")
