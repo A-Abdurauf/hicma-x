@@ -1,0 +1,44 @@
+hicma-x-main/build-gsl k8_143360_2048 1.0e-2 offline c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 offline c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 offline c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 offline c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 offline c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-main/build-gsl k8_143360_2048 1.0e-2 online c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 online c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 online c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 online c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-2 online c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-main/build-gsl k8_143360_2048 1.0e-4 offline c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 offline c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 offline c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 offline c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 offline c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-main/build-gsl k8_143360_2048 1.0e-4 online c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 online c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 online c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 online c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-4 online c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-main/build-gsl k8_143360_2048 1.0e-6 offline c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 offline c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 offline c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 offline c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 offline c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-main/build-gsl k8_143360_2048 1.0e-6 online c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 online c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 online c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 online c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-6 online c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-main/build-gsl k8_143360_2048 1.0e-8 offline c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 offline c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 offline c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 offline c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 offline c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-main/build-gsl k8_143360_2048 1.0e-8 online c2_Bu --fp8_scaling 0
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 online c2_T --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 online c2_TMX --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 online c2_TMX_cp1 --mx_format mxfp8 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 online c2_T_nofp8 --fp8 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 offline c2_oz3 --fp8 0 --gemm_emulation 3 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 offline c2_oz7 --fp8 0 --gemm_emulation 7 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 online c2_oz3 --fp8 0 --gemm_emulation 3 --tile_copies 1 -- -mca device_cuda_memory_use 80
+hicma-x-int/build-cp k8_143360_2048 1.0e-8 online c2_oz7 --fp8 0 --gemm_emulation 7 --tile_copies 1 -- -mca device_cuda_memory_use 80

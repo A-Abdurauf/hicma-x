@@ -89,16 +89,16 @@ bars("fig2_copies.png", "One GB200, N = 143,360, 2D Matérn: casting a tile once
      [("FP64/FP32/FP16", {"per": col(CACHE["no_c00"]), "copy": col(CACHE["no_c01"])}),
       ("+ MXFP8", {"per": col(PERGEMM["mx"]), "copy": col(CACHE["mx_c11"])}),
       ("+ NVFP4", {"per": col(PERGEMM["nv"]), "copy": col(CACHE["nv_c11"])})],
-     [f"{a}\n{m}" for a, m in CASES], [("per", PR, "cast in every GEMM (as in pull request 15)"), ("copy", EX, "copies kept per tile and reused (experiment)")],
+     [f"{a}\n{m}" for a, m in CASES], [("per", PR, "cast in every GEMM (as in pull request 15)"), ("copy", EX, "copies kept per tile and reused (--tile_copies)")],
      "Copies kept per tile and per GPU: the FP16 copy, and the MXFP8 or NVFP4 codes in the two right panels. Means of two runs, 30 November. Same residuals with and without the copies.",
      gain=("per", "copy"))
 
-def four(mode): return {k: [FOUR2D[(a, mode)][k] for a in A3] for k in ("up_no", "up_fp8", "pr_no", "pr_hp", "pr_mx", "mx_both")}
+def four(mode): return {k: [FOUR2D[(a, mode)][k] for a in A3] for k in ("up_no", "pr_no", "pr_hp", "pr_mx", "mx_both")}
 bars("fig5_four2d.png", "Four GB200, N = 286,720, 2D Matérn (1, 0.1, 0.5): upstream, the pull request, and the copies kept per tile",
      [("ONLINE", four("ONLINE")), ("OFFLINE", four("OFFLINE"))], A3,
-     [("up_no", UP, "upstream, no low tier"), ("up_fp8", 5, "upstream, FP8 per tile"), ("pr_no", PR, "pull request 15, no low tier"),
-      ("pr_hp", EX, "experiment: no low tier, FP16 copy kept"), ("pr_mx", NV, "pull request 15, MXFP8"), ("mx_both", 4, "experiment: MXFP8, codes and FP16 copy kept")],
-     "One run at a time on the 4 GPUs of a node, tile 2,048, 30 November; x axis: requested accuracy. The copies are an experiment patch, not in the pull request.")
+     [("up_no", UP, "upstream, no low tier"), ("pr_no", PR, "pull request 15, no low tier"),
+      ("pr_hp", EX, "no low tier, FP16 copy kept"), ("pr_mx", NV, "pull request 15, MXFP8"), ("mx_both", 4, "MXFP8, codes and FP16 copy kept")],
+     "One run at a time on the 4 GPUs of a node, tile 2,048, 30 November; x axis: requested accuracy. The copies are the option --tile_copies of the next pull request.")
 
 def tile(v): return {str(nb): [TILE[v][a][nb] for a in A3] for nb in (1024, 2048, 4096)}
 bars("fig7_tile.png", "One GB200, N = 143,360, 2D Matérn, ONLINE: Tflop/s for three tile sizes",
@@ -193,3 +193,40 @@ def fp32k():
     f.tight_layout(rect=(0, 0.06, 1, 0.93)); f.savefig(os.path.join(HERE, "fig12_fp32.png"), dpi=144); plt.close(f)
 fp32k()
 print("night figures written")
+
+# ---------------------------------------------------------------- 1 December: the six configurations
+from data import cfg_t, cfg_e, G4T
+A4c = ["1e-2", "1e-4", "1e-6", "1e-8"]
+def cfgs(fn, names, mode): return {n: [fn(a, mode, n) for a in A4c] for n in names}
+NAMES = [("base", UP, "base: upstream, unscaled FP8"), ("pr15", 5, "pull request 15: faster casts"), ("tuned", PR, "Tuned: + FP32 emulated, FP16 copy kept"), ("tmx", EX, "Tuned-MX: MXFP8 in place of unscaled FP8")]
+bars("fig13_configs_thr.png", "One GB200, N = 143,360, 2D Matérn, medium correlation: Tflop/s of the base, Tuned and Tuned-MX configurations",
+     [("OFFLINE", cfgs(cfg_t, [n for n, _, _ in NAMES], "OFFLINE")), ("ONLINE", cfgs(cfg_t, [n for n, _, _ in NAMES], "ONLINE"))], A4c, NAMES,
+     "One run each, GPU clock set to 1,965 MHz; x axis: requested accuracy. No bar: positive definiteness lost with the unscaled FP8 (1e-2 in both modes, 1e-4 ONLINE).")
+
+def errfig():
+    names = [NAMES[0], NAMES[2], NAMES[3]]
+    f, axs = plt.subplots(1, 2, figsize=(16.7, 5.6), sharey=True); w = 0.8 / len(names)
+    for ax, mode in zip(axs, ("OFFLINE", "ONLINE")):
+        for q, (n, ci, lab) in enumerate(names):
+            for g, a in enumerate(A4c):
+                y = cfg_e(a, mode, n); x = g + (q - (len(names) - 1) / 2) * w
+                if y is None: ax.text(x, 2.2e-9, "fails", rotation=90, ha="center", va="bottom", fontsize=10, color=C[ci], fontweight="bold"); continue
+                ax.bar(x, y, w * 0.9, color=C[ci], zorder=3)
+                ax.text(x, y * 1.12, f"{y:.1e}", rotation=90, ha="center", va="bottom", fontsize=8.5, color=INK2)
+        ax.set_yscale("log"); ax.set_ylim(2e-9, 6e-3); ax.set_title(mode); ax.grid(True, axis="y", which="major", color=GRID, lw=0.8); ax.set_axisbelow(True)
+        ax.set_xticks(range(len(A4c))); ax.set_xticklabels(A4c); ax.minorticks_off(); ax.set_xlim(-0.55, len(A4c) - 0.45)
+    axs[0].set_ylabel("Relative error (lower is better)")
+    f.legend(handles=[plt.Rectangle((0, 0), 1, 1, color=C[ci], label=lab) for _, ci, lab in names], loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.93), fontsize=10.5, columnspacing=2.2, handlelength=1.6)
+    f.suptitle("One GB200, N = 40,960, 2D Matérn, medium correlation: relative error of the factorization", x=0.01, y=0.995, ha="left", fontsize=13.5, fontweight="bold")
+    f.text(0.01, 0.012, "||A - L L^T|| / ||A||; x axis: requested accuracy. fails = positive definiteness lost. The copies kept per tile do not change the error.", fontsize=9, color=INK2, ha="left", va="bottom")
+    f.tight_layout(rect=(0, 0.06, 1, 0.86)); f.savefig(os.path.join(HERE, "fig14_configs_err.png"), dpi=144); plt.close(f)
+errfig()
+
+if G4T:
+    A3t = ["1e-2", "1e-4", "1e-6"]; mean = lambda v: sum(v) / len(v) if v else None
+    def g4(mode): return {k: [mean(G4T.get((a, mode, k), [])) for a in A3t] for k in ("T_fp8u", "MX_cp")}
+    bars("fig15_g4_tuned_mx.png", "Four GB200, N = 286,720, 2D Matérn, medium correlation: Tuned against Tuned-MX",
+         [("OFFLINE", g4("OFFLINE")), ("ONLINE", g4("ONLINE"))], A3t,
+         [("T_fp8u", PR, "Tuned (unscaled FP8)"), ("MX_cp", EX, "Tuned-MX (MXFP8)")],
+         "One run at a time on the 4 GPUs of a node, GPU clock set to 1,965 MHz, 1 December; means of the valid runs. No bar: positive definiteness lost. x axis: requested accuracy.")
+print("configuration figures written")

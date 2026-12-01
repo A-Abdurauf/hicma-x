@@ -109,3 +109,35 @@ K32 = {}
 for l in open(T + "EMU_fp32_fp64_emulation.txt"):
     m = re.match(r"n=2048 positive (.*?)\s+([0-9.]+) us\s+max err \S+\s+fro err (\S+)", l)
     if m: K32[m.group(1).strip()] = (float(m.group(2)), float(m.group(3)))
+
+# ---- 1 December: the six configurations on one GPU (tables/PR2_emulation_and_copies_lines.txt)
+# The configurations as redefined on 1 December: base = upstream with unscaled FP8; Tuned = the same tiers with the faster casts, the emulated
+# FP32 GEMM and the FP16 copy kept; Tuned-MX = Tuned with MXFP8 in place of the unscaled FP8 (codes kept too). Kept aside: Tuned without a tier below FP16.
+# CFG_T: Tflop/s at N = 143,360, CFG_E: relative error at N = 40,960; key (acc, MODE, tag); None = positive definiteness lost
+CFG_T, CFG_E = {}, {}
+for fn in ("PR2_emulation_and_copies_lines.txt", "FC_unscaled_fp8_lines.txt", "CFG2_configurations_lines.txt"):
+    if not os.path.exists(T + fn): continue
+    for l in lines(fn):
+        m = re.match(r"k8_(\d+)_2048_(1\.0e-\d)_(offline|online)_(\S+)\s+residual=(\S+)\s+info=(\S+)\s+DP/SP/HP/low=\S+.*?Tflops=([0-9.]+)", l)
+        if not m: continue
+        n, a, mo, tag, rs, info, tf = m.groups(); key = (ACC(a), mo.upper(), tag)
+        if n == "143360": CFG_T[key] = float(tf) if info == "0" else None
+        elif n == "40960": CFG_E[key] = float(rs) if info == "0" else None
+TAG_T = {"base": ("c2_Bu", "ov_Bu", "main_fp8_unscaled_fc"), "pr15": "pr15_fp8_unscaled_fc", "tuned": "c2_T", "tmx": "c2_TMX", "tmx_cp1": "c2_TMX_cp1", "nofp8": "c2_T_nofp8", "oz3": "c2_oz3", "oz7": "c2_oz7"}
+TAG_E = {"base": "base_unscaled", "pr15": "c2_P_fp8u", "tuned": "c2_T", "tmx": "pr2_T_mx_cp", "nofp8": "pr2_T_no_cp"}
+NR = "not run"
+def _first(D, a, m, tags):      # the first tag that has a line: a float, None (positive definiteness lost) or NR
+    for t in (tags if isinstance(tags, tuple) else (tags,)):
+        if (a, m, t) in D: return D[(a, m, t)]
+    return NR
+def cfg_tv(a, m, name): return _first(CFG_T, a, m, TAG_T[name])
+def cfg_ev(a, m, name): return _first(CFG_E, a, m, TAG_E[name])
+def cfg_t(a, m, name): v = cfg_tv(a, m, name); return None if v == NR else v
+def cfg_e(a, m, name): v = cfg_ev(a, m, name); return None if v == NR else v
+# 4 GPUs at N = 286,720: (acc, MODE, variant) -> list of Tflop/s of the valid runs. T_fp8u: Tuned, MX_cp: Tuned-MX, T_cp: Tuned without a tier below FP16.
+G4T = collections.defaultdict(list)
+for fn in ("G4T_tuned_mx_lines.txt", "CFG2_g4_lines.txt"):
+    if not os.path.exists(T + fn): continue
+    for l in lines(fn):
+        m = re.match(r"k8_286720_2048_(1\.0e-\d)_(offline|online)_(?:g4t|g4c)_(T_cp|MX_cp|T_nocp|MX_nocp|T|TMX)(?:_r\d)?\s.*info=(\S+)\s.*Tflops=([0-9.]+)", l)
+        if m and m.group(4) == "0": G4T[(ACC(m.group(1)), m.group(2).upper(), {"T": "T_fp8u", "TMX": "MX_cp"}.get(m.group(3), m.group(3)))].append(float(m.group(5)))

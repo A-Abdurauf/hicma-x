@@ -117,6 +117,80 @@ S = [
       notes="The pull request is still a draft and its description still says it was not run on Blackwell. Upstream CI on it waits for a maintainer's approval. The copies on eight GPUs were tried after the clock change: about 2 to 3 percent at N = 405,504, with the 80 GiB of copies per GPU full; residuals identical."),
  dict(layout="Closing", title="Questions?", contact=["Abdurauf Abdurakhmanov", ["ACCL, KAUST"]]),
 ]
+# ---- 1 December: accuracy first, then throughput; pull request 15, then the next pull request.
+# Base, Tuned and Tuned-MX as redefined on 1 December: Tuned keeps the unscaled FP8 tier of the base, Tuned-MX has MXFP8 in its place.
+from data import cfg_t, cfg_e, G4T
+def get(layout, topic): return next(sl for sl in S if sl["layout"] == layout and sl.get("topic") == topic)
+def sec(t): return dict(layout="Section", title=t)
+A4 = ["1e-2", "1e-4", "1e-6", "1e-8"]; MO = ("OFFLINE", "ONLINE")
+E = lambda n: (lambda a, m: cfg_e(a, m, n)); TT = lambda n: (lambda a, m: cfg_t(a, m, n))
+eb, et, ex = E("base"), E("tuned"), E("tmx"); tb, tp, tt, tx, tx1, tn = TT("base"), TT("pr15"), TT("tuned"), TT("tmx"), TT("tmx_cp1"), TT("nofp8")
+fe = lambda v: "fails" if v is None else f"{v:.1e}"
+ft = lambda v: "fails" if v is None else f"{v:.0f}"
+def ratios(f, g, lo=False):   # range of f/g over the cases where both are valid
+    r = [f(a, m) / g(a, m) for a in A4 for m in MO if f(a, m) and g(a, m)]
+    return (min(r), max(r))
+r_tb, r_xt, r_ebt, r_etx = ratios(tt, tb), ratios(tx, tt), ratios(eb, et), ratios(et, ex)
+six = dict(layout="Title and content", title="Six configurations, named for the integration", topic="Configurations",
+    bullets=["Offline-base, Online-base: upstream, unscaled FP8", "Offline-Tuned, Online-Tuned: the same tiers, tuned", ["Faster casts, FP32 emulated on tensor cores, FP16 copy kept"],
+             "Offline-Tuned-MX, Online-Tuned-MX: MXFP8 replaces FP8", "Accuracy at N = 40,960, throughput at N = 143,360", "2D Matérn, medium correlation, tile 2,048"],
+    notes="Base: the OFFLINE or ONLINE flags plus --fp8_scaling 0 on upstream main, the FP8 of the paper. Tuned: --fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 on the branch of the next pull request. Tuned-MX: --mx_format mxfp8 --gemm_emulation 2 --tile_copies 3. Tuned and Tuned-MX run on the branch mx-native-copies, which is pull request 15 plus the two options of the next pull request, with PaRSEC at 80 percent of the GPU memory to leave room for the copies. FP8 scaled per tile and NVFP4 are left out of this story. Tuned without a tier below FP16 was measured too and is kept aside (TUNED_WITHOUT_FP8.md). The full list of flags is in CONFIGURATIONS_FOR_EXAGEOSTAT.md.")
+errs = dict(layout="Figure", title="Accuracy first: error of the configurations", topic="Accuracy", image="fig14_configs_err.png",
+    caption=f"**Figure 0**  1e-6 ONLINE: base {fe(eb('1e-6', 'ONLINE'))}, Tuned {fe(et('1e-6', 'ONLINE'))}, Tuned-MX {fe(ex('1e-6', 'ONLINE'))}. At 1e-2 only Tuned-MX factorizes.",
+    notes="Relative error of the factorization at N = 40,960, OFFLINE and ONLINE. " + " ".join(f"At {a}: base {fe(eb(a, 'OFFLINE'))} and {fe(eb(a, 'ONLINE'))}, Tuned {fe(et(a, 'OFFLINE'))} and {fe(et(a, 'ONLINE'))}, Tuned-MX {fe(ex(a, 'OFFLINE'))} and {fe(ex(a, 'ONLINE'))}." for a in A4)
+          + f" Base and Tuned share the unscaled FP8 of the paper: both lose positive definiteness at 1e-2, and where FP8 GEMMs carry the error Tuned has the error of the base. Where they do not, the emulated FP32 GEMM lowers it: Tuned is {r_ebt[0]:.1f} to {r_ebt[1]:.1f} times more accurate than the base. Tuned-MX factorizes at every accuracy and is {r_etx[0]:.1f} to {r_etx[1]:.0f} times more accurate than Tuned. The copies kept per tile do not change the error: same digits in 16 of 16 pairs.")
+why = dict(layout="Title and content", title="Why the emulated FP32 GEMM is more accurate", topic="FP32 tier",
+    bullets=["cublasSgemm adds the 2,048 products of an entry in one pass", ["One rounding to 24 bits per addition: the error grows with k"], "The emulation splits each operand in three BF16 pieces",
+             ["Products of 8-bit pieces are exact; nine GEMMs on tensor cores"], "The partial sums are combined at the end", "Measured: 3.8 times lower error, that of a sum in four chunks"],
+    notes="A single-precision number has 24 significant bits. cublasSgemm on this GPU takes the sum of the k = 2,048 products of an entry in one pass, k ascending: its result equals that sum computed on the host bit for bit in every entry. Each addition rounds the running sum to 24 bits, so the error grows with the length of the sum. cuBLAS's emulation (CUBLAS_FP32_EMULATED_BF16X9_MATH) converts each operand into three BF16 values with 8 significant bits each and runs the nine combinations as BF16 GEMMs on tensor cores. A product of two 8-bit pieces has 16 bits and is exact in FP32, and the nine partial sums are combined at the end, so the long sum is no longer one 24-bit running sum. Measured against the exact product, positive entries: at 2,048 x 2,048, 5.99e-07 for cublasSgemm, 1.58e-07 for cublasSgemm in four chunks along k, 1.57e-07 for the emulation; at 1,024 x 1,024, 4.28e-07, 1.17e-07 and 1.17e-07. The floor, FP64 rounded to FP32, is 2.7e-08: the emulation is more accurate than cublasSgemm, not exact. In the factorization at 1e-8 OFFLINE (N = 40,960) the relative error goes from 2.29e-08 to 4.86e-09; the CPU-only run has 7.69e-09. The splitting in three pieces is what the cuBLAS header states; how cuBLAS orders the sums inside was not inspected, the errors are measured.")
+oz = get("Title and content", "FP64 tier")
+oz.update(title="Emulated FP64 (Ozaki scheme): for speed, not accuracy",
+    bullets=["In the option: bits 1 and 4 of --gemm_emulation", "cuBLAS chooses the number of mantissa bits per GEMM", ["Enough for the accuracy of FP64: nothing to gain in error"],
+             f"Tile 2,048, 1e-8: {ft(cfg_t('1e-8', 'OFFLINE', 'oz7'))} against {ft(tn('1e-8', 'OFFLINE'))} Tflop/s OFFLINE", [f"ONLINE: {ft(cfg_t('1e-8', 'ONLINE', 'oz7'))} against {ft(tn('1e-8', 'ONLINE'))}"], "Not in the six configurations: they use mask 2"],
+    notes=f"The Ozaki scheme converts the FP64 operands to fixed point and cuts them in slices of a few bits; products of slices are exact on integer tensor cores and are added up in FP64. The number of slices follows from the number of mantissa bits kept. The option does not choose it: it leaves cuBLAS's default, dynamic mantissa control, which computes the number of bits of each GEMM at run time so that the result is at least as accurate as the FP64 GEMM (header: library_types.h). So the scheme is for throughput only. With the default strategy cuBLAS does not emulate at 2,048 x 2,048 because it expects no gain (mask 3: {ft(cfg_t('1e-8', 'OFFLINE', 'oz3'))} OFFLINE and {ft(cfg_t('1e-8', 'ONLINE', 'oz3'))} ONLINE, as mask 2); with the eager strategy (mask 7) it does: {ft(cfg_t('1e-8', 'OFFLINE', 'oz7'))} and {ft(cfg_t('1e-8', 'ONLINE', 'oz7'))} Tflop/s against {ft(tn('1e-8', 'OFFLINE'))} and {ft(tn('1e-8', 'ONLINE'))} with mask 2 (N = 143,360, no tier below FP16, same batch). Kernel alone at 2,048: 495 microseconds native, 495 to 606 emulated on one stream, 362 with 8 streams; a mantissa capped at 24 or 32 bits is no faster. At 4,096 the kernel gained 1.5 to 1.8 times with one set of operands and nothing with another. Relative error at N = 40,960, 1e-8 OFFLINE: 4.86e-09 with mask 2 or 3, 4.69e-09 with mask 7.")
+thr = dict(layout="Figure", title="Then throughput: base, Tuned, Tuned-MX", topic="Throughput", image="fig13_configs_thr.png",
+    caption=f"**Figure 0**  1e-6 ONLINE: base {ft(tb('1e-6', 'ONLINE'))}, pull request 15 {ft(tp('1e-6', 'ONLINE'))}, Tuned {ft(tt('1e-6', 'ONLINE'))}, Tuned-MX {ft(tx('1e-6', 'ONLINE'))} Tflop/s.",
+    notes="One GPU, N = 143,360, one run each, GPU clock set to 1,965 MHz; base, Tuned and Tuned-MX in one batch of 1 December, pull request 15 with unscaled FP8 in a batch of 30 November. OFFLINE and ONLINE: " + " ".join(f"at {a}, base {ft(tb(a, 'OFFLINE'))} and {ft(tb(a, 'ONLINE'))}, Tuned {ft(tt(a, 'OFFLINE'))} and {ft(tt(a, 'ONLINE'))}, Tuned-MX {ft(tx(a, 'OFFLINE'))} and {ft(tx(a, 'ONLINE'))};" for a in A4)
+          + f" fails = positive definiteness lost. Tuned over the base: {r_tb[0]:.1f} to {r_tb[1]:.1f} times; Tuned-MX over Tuned where both factorize: {r_xt[0]:.2f} to {r_xt[1]:.2f}. Tuned-MX with the FP16 copy only, as Tuned has: " + ", ".join(f"{ft(tx1(a, 'OFFLINE'))} and {ft(tx1(a, 'ONLINE'))}" for a in A4)
+          + ". With the emulated FP32 GEMMs a GPU draws up to 1.19 kW of its 1.2 kW limit and lowers its clock by itself for seconds at a time; the numbers include that.")
+ka, km = "1e-6", "ONLINE"
+keyt = dict(layout="Key result", mode="dark", topic="Tuned-MX", figure=f"{tx(ka, km) / tb(ka, km):.1f}×", statement=f"Online-Tuned-MX over Online-base at 1e-6: {tb(ka, km):.0f} to {tx(ka, km):.0f} Tflop/s",
+    caption=f"And {eb(ka, km) / ex(ka, km):.0f} times more accurate: relative error {ex(ka, km):.1e} against {eb(ka, km):.1e} (N = 40,960). Online-Tuned, with the unscaled FP8: {ft(tt(ka, km))} Tflop/s, error {fe(et(ka, km))}.",
+    notes="Online-base is upstream with the unscaled FP8 of the paper. Online-Tuned keeps that tier and adds the faster casts, the FP32 GEMMs emulated on tensor cores and the FP16 copy of a tile kept on its GPU. Online-Tuned-MX has MXFP8 in place of the unscaled FP8, with its codes kept too. One GPU, N = 143,360, 2D Matérn, medium correlation.")
+cp = get("Figure", "Copies"); cp["caption"] = "**Figure 0**  Orange: cast in every GEMM. Green: copies kept per tile (--tile_copies), with the gain."
+cp["notes"] = cp["notes"].replace("The patch keeps,", "The option --tile_copies of the next pull request keeps,")
+f4 = get("Figure", "2D Matérn"); f4["notes"] = "Five bars per accuracy: upstream and pull request 15 without a low tier, the same with the FP16 copy kept, pull request 15 with MXFP8, and MXFP8 with its codes and the FP16 copy kept. The copies help ONLINE at 1e-4 and 1e-6 (plus 3 to 10 percent) and do nothing OFFLINE at 1e-6 and 1e-8, where almost no GEMM runs below FP32. These runs are without the emulated FP32 GEMM."
+pk = get("Key result", "Peak"); pk["caption"] = f"2D Matérn, means of two runs. No low tier: {no405:,.0f}. Upstream without a low tier: {up405:,.0f}. With the FP16 copy kept per tile: {copy405:,.0f}. Relative error not measured at this size."
+sc = get("Title and content", "Scope"); sc["bullets"][-1] = "Upstream main, pull request 15, the next pull request"
+sc["notes"] = sc["notes"].replace("(FP8 scaled per tile, MXFP8, NVFP4)", "(the unscaled FP8 of the paper, or MXFP8)")
+e2 = lambda v: "fails" if v is None else e(v)
+for mode in MO:
+    open(f"{HERE}/gains_{mode.lower()}.txt", "w").write("\n".join(f"{a}|{e2(eb(a, mode))}|{e2(et(a, mode))}|{e2(ex(a, mode))}|{ft(tb(a, mode))}|{ft(tt(a, mode))}|{ft(tx(a, mode))}" for a in A4) + "\n")
+TAB2 = "Relative error of the factorization at N = 40,960 and Tflop/s at N = 143,360 on one GPU, 2D Matérn with medium correlation, tile 2,048. Base: upstream main with the unscaled FP8 of the paper. Tuned: the same tiers with the faster casts, the FP32 GEMMs emulated on tensor cores and the FP16 copy kept. Tuned-MX: MXFP8 in place of the unscaled FP8, its codes kept too. Throughput: one run each, one batch, GPU clock set to 1,965 MHz; single runs differ by up to 7 percent."
+tabs = [dict(layout="Title only", title=f"{m}: error first, then Tflop/s", topic="Configurations", notes=TAB2) for m in MO]
+order = [S[0], sec("Setup"), sc, six,
+         sec("Pull request 15: faster casts"), get("Figure", "Unscaled FP8"), get("Figure", "Tile size"),
+         sec("Next pull request: accuracy"), get("Figure", "FP32 tier"), why, errs, oz,
+         sec("Next pull request: throughput"), thr, *tabs, keyt, cp, get("Key result", "Copies"), get("Two content", "Negative results"),
+         sec("Several GPUs"), f4]
+g4m = lambda a, mo, k: (sum(G4T[(a, mo, k)]) / len(G4T[(a, mo, k)])) if G4T.get((a, mo, k)) else None
+if any(k[2] == "T_fp8u" for k in G4T):
+    order.append(dict(layout="Figure", title="Four GPUs: Tuned against Tuned-MX", topic="Tuned and MX", image="fig15_g4_tuned_mx.png",
+        caption=f"**Figure 0**  1e-6 ONLINE: Tuned {ft(g4m('1e-6', 'ONLINE', 'T_fp8u'))}, Tuned-MX {ft(g4m('1e-6', 'ONLINE', 'MX_cp'))} Tflop/s; 1e-4 OFFLINE: {ft(g4m('1e-4', 'OFFLINE', 'T_fp8u'))} and {ft(g4m('1e-4', 'OFFLINE', 'MX_cp'))}.",
+        notes="Branch mx-native-copies on the 4 GPUs of one node, N = 286,720, one run at a time, clock set to 1,965 MHz, no residual check at this size. OFFLINE and ONLINE: " + " ".join(f"at {a}, Tuned {ft(g4m(a, 'OFFLINE', 'T_fp8u'))} and {ft(g4m(a, 'ONLINE', 'T_fp8u'))}, Tuned-MX {ft(g4m(a, 'OFFLINE', 'MX_cp'))} and {ft(g4m(a, 'ONLINE', 'MX_cp'))};" for a in ("1e-2", "1e-4", "1e-6"))
+              + " fails = positive definiteness lost with the unscaled FP8. Pull request 15 alone at 1e-4: 418 OFFLINE and 774 ONLINE. With the copies PaRSEC has 50 percent of the GPU memory and the copies up to 80 GiB per GPU. In the OFFLINE runs at 1e-4 and 1e-6, where the emulated FP32 GEMMs dominate, the GPUs reach 1.13 to 1.17 kW of their 1.2 kW limit and lower their clock by themselves for 10 to 20 seconds per run; the numbers include that."))
+order += [sec("Eight GPUs and weak scaling"), pk, get("Figure", "Scaling"), get("Title and content", "Two nodes"), get("Figure", "Weak scaling"),
+          sec("Summary"), get("Title and content", "Findings"), get("Title and content", "Next"), S[-1]]
+S = order
+S[0]["subtitle"] = "Accuracy first, then throughput: pull request 15 and the next one"
+fn_ = get("Title and content", "Findings")
+fn_["bullets"] = [f"Pull request 15: the casts, up to {max(uval):.2f} times upstream", f"Tuned over base: {r_tb[0]:.1f} to {r_tb[1]:.1f} times the throughput", [f"and up to {r_ebt[1]:.1f} times lower error (FP32 emulated)"],
+    "Unscaled FP8 fails at 1e-2; MXFP8 does not", f"Tuned-MX: up to {r_etx[1]:.0f} times lower error than Tuned", [f"at {r_xt[0]:.2f} to {r_xt[1]:.2f} times its throughput"]]
+fn_["notes"] = "Base and Tuned use the unscaled FP8 of the paper; Tuned adds the faster casts of pull request 15 and the emulated FP32 GEMM and the FP16 copy of the next pull request; Tuned-MX has MXFP8 in place of the unscaled FP8. One GPU, N = 143,360 for throughput and N = 40,960 for the error, 2D Matérn with medium correlation. On four GPUs see the figure of that section; eight GPUs were run with pull request 15 only."
+get("Title and content", "Next")["bullets"] = ["Open the second pull request: emulation and copies", "Integration in ExaGeoStat with the six configurations", "Tuned and Tuned-MX on eight GPUs", "Free the tile copies after their panel",
+    "Propose the PaRSEC fix to its maintainers"]
+get("Two content", "Negative results")["right"] = dict(subhead="Formats and tiers", bullets=["4-bit formats (MXFP4, NVFP4): no gain, less accurate", "Emulated FP64 at tile 2,048: no gain", "Tile 1,024 or 4,096: slower"])
+
 k = 0
 for sl in S:
     if sl.get("caption", "").startswith("**Figure"):

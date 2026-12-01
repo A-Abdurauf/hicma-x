@@ -1,0 +1,79 @@
+# Title
+
+Add --gemm_emulation and --tile_copies: FP32 GEMMs on tensor cores, and the casts of a tile kept on the GPU
+
+# Description
+
+Two options for the GPU GEMMs of kinds 8, 9 and 10. Both are off by default, and a run without them is unchanged.
+
+**Depends on #15.** This branch is `mx-native-clean`, the head of #15 (`1452293`), plus the commits of this pull request. Until #15 is merged GitHub lists its commits here too. The change of this pull request alone:
+
+- https://github.com/A-Abdurauf/hicma-x/compare/mx-native-clean...mx-native-copies
+- or, in "Files changed", choose the commits after `1452293` under "Changes from".
+
+## `--gemm_emulation <mask>`
+
+Sets the math mode of the cuBLAS handles (`cublasSetMathMode`, cuBLAS 13), so that FP32 and FP64 GEMMs run on tensor cores:
+
+- `1`: FP64 GEMMs by fixed-point emulation (the Ozaki scheme).
+- `2`: FP32 GEMMs by three BF16 pieces per operand.
+- `4`, with `1` or `2`: the eager strategy. By default cuBLAS emulates only where it expects a gain; with this bit it emulates wherever it can.
+
+**Bit 2 is for accuracy and for speed.** With it an FP32 GEMM of a 2048 x 2048 tile takes 108 us against 294 us on a GB200, and its error against the exact product is 1.57e-07 against 5.99e-07.
+
+- `cublasSgemm` does not use tensor cores, and on this GPU it takes the sum of the k products of an entry in one pass (its result equals that sum computed on the host bit for bit). Every addition rounds the running sum to 24 bits, so the error grows with k.
+- The emulation (`CUBLAS_FP32_EMULATED_BF16X9_MATH`) converts each operand into three BF16 values of 8 significant bits each and runs the nine combinations as BF16 GEMMs on tensor cores. A product of two pieces has 16 bits and is exact in FP32, and the nine partial sums are combined at the end, so the long sum is no longer one 24-bit running sum.
+- Measured against the exact product (positive entries), `cublasSgemm` / `cublasSgemm` in four chunks along k / emulation: 5.99e-07 / 1.58e-07 / 1.57e-07 at 2048, 4.28e-07 / 1.17e-07 / 1.17e-07 at 1024. FP64 rounded to FP32 gives 2.7e-08, so the emulation is more accurate than `cublasSgemm`, not exact.
+
+The splitting is what the cuBLAS header states; the order of the sums inside cuBLAS was not inspected, the errors are measured.
+
+**Bit 1 is for speed only.** The Ozaki scheme converts the FP64 operands to fixed point and cuts them in slices of a few bits; products of slices are exact on integer tensor cores and are added up in FP64. The number of slices follows from the number of mantissa bits kept. The option does not choose it: it leaves cuBLAS's default (dynamic mantissa control), which computes the number of bits of each GEMM at run time so that the result is at least as accurate as the FP64 GEMM. So nothing is gained in error, and at a tile size of 2048 there is no clear gain in time. Tflop/s at 1e-8, N = 143,360, no tier below FP16, OFFLINE / ONLINE: 53.1 / 112.8 with mask 2, 53.1 / 114.8 with mask 3 (cuBLAS does not emulate FP64 at this size by itself), 54.9 / 95.7 with mask 7 (eager: it does; +4 % OFFLINE and -15 % ONLINE against mask 2). The bit is there for larger tiles; the value to use at 2048 is `2`.
+
+## `--tile_copies <mask>`
+
+Kinds 8 and 10 store the tiles their GEMMs read in FP32 or FP64, so every FP16 or low-tier GEMM casts both operands. With `--tile_copies` the first GEMM that needs a cast of a tile on a GPU makes it and the others reuse it:
+
+- `1`: the FP16 copy.
+- `2`: the MXFP8 or NVFP4 codes and scales of `--mx_format`.
+
+The copies take GPU memory next to PaRSEC's share (lower it with `-- -mca device_cuda_memory_use`), up to `--tile_copies_mem` GiB per GPU; a GEMM that finds no room casts as before. A copy is kept until the end of the factorization. The FP8 codes of the tier without `--mx_format` are not kept.
+
+## Results on GB200
+
+2D Matern (`--kind_of_problem 8 --sigma 1 --beta 0.1 --nu 0.5`), tile 2048, one GPU, GPU clock set to 1965 MHz. Three configurations, each OFFLINE (`--adaptive_decision_runtime 0 --kind_of_cholesky 8`) and ONLINE (`--adaptive_decision_runtime 1`):
+
+- base: `main` with `--fp8_scaling 0` (the unscaled FP8 of the paper);
+- Tuned: this branch with `--fp8_scaling 0 --gemm_emulation 2 --tile_copies 1 -- -mca device_cuda_memory_use 80`;
+- Tuned-MX: this branch with `--mx_format mxfp8 --gemm_emulation 2 --tile_copies 3 -- -mca device_cuda_memory_use 80`.
+
+Relative error at N = 40,960, OFFLINE / ONLINE ("fails": positive definiteness lost):
+
+| Requested | base | Tuned | Tuned-MX |
+|---|---|---|---|
+| 1e-2 | fails / fails | fails / fails | 6.34e-05 / 1.84e-04 |
+| 1e-4 | 1.88e-05 / 6.16e-04 | 1.88e-05 / 6.16e-04 | 5.07e-07 / 3.17e-06 |
+| 1e-6 | 4.84e-07 / 4.14e-06 | 8.67e-08 / 4.05e-06 | 8.67e-08 / 9.63e-08 |
+| 1e-8 | 2.29e-08 / 7.49e-08 | 4.86e-09 / 1.02e-08 | 4.86e-09 / 1.02e-08 |
+
+Tflop/s at N = 143,360, OFFLINE / ONLINE, one run each:
+
+| Requested | base | #15 with `--fp8_scaling 0` | Tuned | Tuned-MX with `--tile_copies 1` | Tuned-MX |
+|---|---|---|---|---|---|
+| 1e-2 | fails / fails | fails / fails | fails / fails | 387.8 / 332.6 | 420.2 / 349.8 |
+| 1e-4 | 93.3 / fails | 99.2 / fails | 178.8 / fails | 182.4 / 316.4 | 173.3 / 336.5 |
+| 1e-6 | 59.9 / 108.0 | 60.0 / 124.8 | 110.4 / 215.0 | 109.1 / 214.7 | 111.1 / 219.5 |
+| 1e-8 | 43.1 / 64.6 | 44.2 / 67.1 | 53.2 / 109.7 | 53.3 / 112.1 | 53.1 / 115.8 |
+
+The emulation carries the gain at 1e-4 and tighter, the copies at loose accuracy. With the emulated FP32 GEMMs a GPU draws up to 1.19 kW of its 1.2 kW limit and lowers its clock by itself for seconds at a time; the numbers include that.
+
+## Checks
+
+- `tests/testing_mx_quant`, `testing_mx_native` and `testing_fp8_cast` pass.
+- Every mask of `--gemm_emulation` (1, 2, 3, 5, 6, 7) runs at 1e-8; masks outside the range and `--tile_copies 4` are refused at start-up.
+- `--tile_copies` gives the relative error of the run without copies to all digits in every pair checked (FP16, MXFP8, NVFP4, with a 1 GiB limit, with and without the emulation).
+
+## Limits
+
+- `--gemm_emulation` needs cuBLAS 13 and was run on compute capability 10.0 only.
+- The copies are not freed during the factorization, and PaRSEC's memory share is lowered by hand.
+- Eight GPUs (two nodes) were not run with the two options yet.
