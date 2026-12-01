@@ -1,0 +1,4 @@
+hicma-x-int/build-gsl k8_143360_2048 1.0e-6 offline int_mem95_emu2 --fp8 0 --gemm_emulation 2
+hicma-x-int/build-gsl k8_143360_2048 1.0e-6 online int_mem95_emu2 --fp8 0 --gemm_emulation 2
+hicma-x-int/build-gsl k8_143360_2048 1.0e-8 offline int_mem95_emu3 --fp8 0 --gemm_emulation 3
+hicma-x-int/build-gsl k8_143360_2048 1.0e-4 online int_mem95_mx_emu2 --mx_format mxfp8 --gemm_emulation 2

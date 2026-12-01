@@ -1,0 +1,4 @@
+hicma-x-int/build-gsl k8_40960_2048 1.0e-6 offline int_emu0 --fp8 0 --gemm_emulation 0
+hicma-x-int/build-gsl k8_40960_2048 1.0e-6 offline int_emu3 --fp8 0 --gemm_emulation 3
+hicma-x-int/build-gsl k8_40960_2048 1.0e-8 offline int_emu1 --fp8 0 --gemm_emulation 1
+hicma-x-int/build-gsl q3_40960_2048 1.0e-6 offline int_tuned_no --fp8 0 --gemm_emulation 2
