@@ -1,0 +1,8 @@
+hicma-x-pr15/build-revdbg q3_40960_2048 1.0e-1 offline rev_loose_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-gsl q3_40960_2048 1.0e-1 offline rev_loose_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-main/build-gsl q3_40960_2048 1.0e-1 offline rev_loose_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-revdbg q3_40960_2048 1.0e-1 offline rev_loose_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-pr15/build-revdbg q3_40960_2048 5.0e-1 offline rev_loose_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-gsl q3_40960_2048 5.0e-1 offline rev_loose_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-main/build-gsl q3_40960_2048 5.0e-1 offline rev_loose_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-revdbg q3_40960_2048 5.0e-1 offline rev_loose_new_dc0_mxfp8 --mx_format mxfp8

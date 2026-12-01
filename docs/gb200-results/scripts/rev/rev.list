@@ -1,0 +1,36 @@
+hicma-x-pr15/build-gsl q3_40960_2048 1.0e-2 offline rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-2 offline rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-2 offline rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl q3_40960_2048 1.0e-2 offline rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl q3_40960_2048 1.0e-2 online rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-2 online rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-2 online rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl q3_40960_2048 1.0e-2 online rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl q3_40960_2048 1.0e-4 offline rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-4 offline rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-4 offline rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl q3_40960_2048 1.0e-4 offline rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl q3_40960_2048 1.0e-4 online rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-4 online rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-4 online rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl q3_40960_2048 1.0e-4 online rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-2 offline rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-2 offline rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-2 offline rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl k8_40960_2048 1.0e-2 offline rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-2 online rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-2 online rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-2 online rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl k8_40960_2048 1.0e-2 online rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-4 offline rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-4 offline rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-4 offline rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 offline rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl k8_40960_2048 1.0e-4 online rev_old_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-4 online rev_new_dc2_mxfp8 --datatype_convert 2 --mx_format mxfp8
+hicma-x-pr15/build-rev k8_40960_2048 1.0e-4 online rev_new_dc0_mxfp8 --mx_format mxfp8
+hicma-x-main/build-gsl k8_40960_2048 1.0e-4 online rev_main_dc2_fp8 --datatype_convert 2
+hicma-x-pr15/build-gsl q3_40960_2048 1.0e-4 offline rev_old_dc2_nvfp4 --datatype_convert 2 --mx_format nvfp4
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-4 offline rev_new_dc2_nvfp4 --datatype_convert 2 --mx_format nvfp4
+hicma-x-pr15/build-gsl q3_40960_2048 1.0e-4 online rev_old_dc2_nvfp4 --datatype_convert 2 --mx_format nvfp4
+hicma-x-pr15/build-rev q3_40960_2048 1.0e-4 online rev_new_dc2_nvfp4 --datatype_convert 2 --mx_format nvfp4

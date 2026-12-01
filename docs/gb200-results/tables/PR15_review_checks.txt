@@ -1,0 +1,84 @@
+PR 15, review of 1 December 2026 (QingleiCao, five comments): checks of the fixes (commits 8b3aba5 and 1452293 on mx-native-clean; correctness only, gb200-005 and 003)
+
+Tests of the PR with the fixes: testing_mx_quant, testing_mx_native, testing_fp8_cast: ALL PASSED, 0 failed.
+
+Comment 1 (tiles of the FP8 tier sent as unscaled FP16 under --mx_format): only with --datatype_convert 2; the default 0 sends them in FP32, and
+ONLINE (kind 10) forces 0. Fix: a tile that only FP8-tier GEMMs read is sent in FP32.
+
+Send decisions with --datatype_convert 2 --mx_format mxfp8, OFFLINE (diagnostic build, not in the PR). "FP8 only" = tiles read by FP8-tier GEMMs only.
+  matrix, N            accuracy   sent as SP / HP   FP8 only   of which below the FP16 normal range / flushed to zero in FP16
+  2D Matern, 40,960    1e-2          0 / 190            1*        0 / 0
+  2D Matern, 40,960    1e-4        190 /   0            0
+  2D Matern, 40,960    1e-6        190 /   0            0
+  3D sq-exp, 40,960    1e-2          0 / 190            1*        0 / 0
+  3D sq-exp, 40,960    1e-4        190 /   0            0
+  3D sq-exp, 40,960    1e-6        190 /   0            0
+  3D sq-exp, 143,360   1e-2          0 / 2415           1*        0 / 0
+  3D sq-exp, 143,360   1e-4       2415 /   0            0
+  3D sq-exp, 143,360   1e-6       2415 /   0            0
+  3D sq-exp, 40,960    1e-1         39 / 151           40         5 / 1     (rms entry of those tiles 1.6e-08 to 1.2e-01)
+  3D sq-exp, 40,960    5e-1        189 /   0          190        21 / 5     (rms entry 8.7e-13 to 1.2e-01)
+  * the last off-diagonal tile, which no GEMM reads.
+  Every tile is also read by the GEMMs that update the tiles next to the diagonal of its row and column, which are FP16 or higher at 1e-2 and
+  tighter: the case of the comment needs an accuracy of 1e-1 or looser, where the factorization loses positive definiteness for every build
+  (info 6910 to 6923 at 1e-1, 4232 at 5e-1; upstream with FP8 per tile the same).
+
+Relative error at N = 40,960 with --datatype_convert 2, before (PR head d25bfc3) and after the fix, against --datatype_convert 0 and upstream's FP8 per tile
+  matrix     accuracy mode     |  before, dc 2 |   after, dc 2 |   after, dc 0 | upstream FP8, dc 2 | GEMMs DP/SP/HP/low
+  3D sq-exp  1.0e-2   offline  |  1.406904e-04 |  1.406904e-04 |  1.413326e-04 |       1.407016e-04 | 0/0/770/370
+  3D sq-exp  1.0e-2   online   |  1.662041e-04 |  1.662041e-04 |  1.662041e-04 |       1.663080e-04 | 0/0/352/788
+  3D sq-exp  1.0e-4   offline  |  2.951305e-06 |  2.951305e-06 |  2.951305e-06 |       2.962740e-06 | 0/752/319/69
+  3D sq-exp  1.0e-4   online   |  2.031426e-06 |  2.031426e-06 |  2.031426e-06 |       2.030003e-06 | 0/325/473/342
+  2D Matern  1.0e-2   offline  |  6.440071e-05 |  6.440071e-05 |  6.340920e-05 |       6.439768e-05 | 0/0/703/437
+  2D Matern  1.0e-2   online   |  1.840116e-04 |  1.840116e-04 |  1.840116e-04 |       1.839443e-04 | 0/0/160/980
+  2D Matern  1.0e-4   offline  |  6.953769e-07 |  6.953769e-07 |  6.953769e-07 |       6.954092e-07 | 0/698/441/1
+  2D Matern  1.0e-4   online   |  3.225229e-06 |  3.225229e-06 |  3.225229e-06 |       3.226801e-06 | 0/134/625/381
+  3D sq-exp  1.0e-4   offline  |  2.039759e-06 |  2.039759e-06 |   (NVFP4)
+  3D sq-exp  1.0e-4   online   |  1.970813e-06 |  1.970813e-06 |   (NVFP4)
+  before and after: the same digits in 10 of 10 pairs.
+
+Lines of the runs:
+k8_40960_2048_1.0e-2_offline_rev_main_dc2_fp8 residual=6.439768e-05 info=0      DP/SP/HP/low=0/0/703/437            potrf_s=0.39122   Tflops=58.554172  CORRECT  -                            wall_s=140     util_mean=1% util_max=80% mem_peak=179.0GB power_peak=327W
+k8_40960_2048_1.0e-2_offline_rev_new_dc0_mxfp8 residual=6.340920e-05 info=0      DP/SP/HP/low=0/0/703/437            potrf_s=0.26142   Tflops=87.628858  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=145     util_mean=60% util_max=100% mem_peak=179.0GB power_peak=300W
+k8_40960_2048_1.0e-2_offline_rev_new_dc2_mxfp8 residual=6.440071e-05 info=0      DP/SP/HP/low=0/0/703/437            potrf_s=0.34724   Tflops=65.972052  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=141     util_mean=48% util_max=71% mem_peak=179.1GB power_peak=300W
+k8_40960_2048_1.0e-2_offline_rev_old_dc2_mxfp8 residual=6.440071e-05 info=0      DP/SP/HP/low=0/0/703/437            potrf_s=0.35272   Tflops=64.945370  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=140     util_mean=44% util_max=69% mem_peak=179.1GB power_peak=320W
+k8_40960_2048_1.0e-2_online_rev_main_dc2_fp8 residual=1.839443e-04 info=0      DP/SP/HP/low=0/0/160/980            potrf_s=0.36288   Tflops=63.126838  CORRECT  -                            wall_s=145     util_mean=1% util_max=87% mem_peak=179.0GB power_peak=347W
+k8_40960_2048_1.0e-2_online_rev_new_dc0_mxfp8 residual=1.840116e-04 info=0      DP/SP/HP/low=0/0/160/980            potrf_s=0.26724   Tflops=85.718871  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=148     util_mean=60% util_max=99% mem_peak=179.0GB power_peak=296W
+k8_40960_2048_1.0e-2_online_rev_new_dc2_mxfp8 residual=1.840116e-04 info=0      DP/SP/HP/low=0/0/160/980            potrf_s=0.26345   Tflops=86.955622  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=141     util_mean=42% util_max=65% mem_peak=179.0GB power_peak=304W
+k8_40960_2048_1.0e-2_online_rev_old_dc2_mxfp8 residual=1.840116e-04 info=0      DP/SP/HP/low=0/0/160/980            potrf_s=0.28048   Tflops=81.673373  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=142     util_mean=60% util_max=99% mem_peak=179.0GB power_peak=326W
+k8_40960_2048_1.0e-4_offline_rev_main_dc2_fp8 residual=6.954092e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.44417   Tflops=51.573923  CORRECT  -                            wall_s=143     util_mean=28% util_max=37% mem_peak=179.0GB power_peak=449W
+k8_40960_2048_1.0e-4_offline_rev_new_dc0_mxfp8 residual=6.953769e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.43831   Tflops=52.263944  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=144     util_mean=98% util_max=99% mem_peak=179.0GB power_peak=418W
+k8_40960_2048_1.0e-4_offline_rev_new_dc2_mxfp8 residual=6.953769e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.48376   Tflops=47.353762  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=140     util_mean=87% util_max=99% mem_peak=179.0GB power_peak=424W
+k8_40960_2048_1.0e-4_offline_rev_old_dc2_mxfp8 residual=6.953769e-07 info=0      DP/SP/HP/low=0/698/441/1            potrf_s=0.43667   Tflops=52.460074  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=142     util_mean=98% util_max=100% mem_peak=179.0GB power_peak=446W
+k8_40960_2048_1.0e-4_online_rev_main_dc2_fp8 residual=3.226801e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.33609   Tflops=68.159757  CORRECT  -                            wall_s=145     util_mean=70% util_max=88% mem_peak=179.0GB power_peak=366W
+k8_40960_2048_1.0e-4_online_rev_new_dc0_mxfp8 residual=3.225229e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.30135   Tflops=76.017234  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=146     util_mean=38% util_max=54% mem_peak=179.0GB power_peak=327W
+k8_40960_2048_1.0e-4_online_rev_new_dc2_mxfp8 residual=3.225229e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.29718   Tflops=77.084154  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=142     util_mean=64% util_max=99% mem_peak=179.0GB power_peak=330W
+k8_40960_2048_1.0e-4_online_rev_old_dc2_mxfp8 residual=3.225229e-06 info=0      DP/SP/HP/low=0/134/625/381          potrf_s=0.29369   Tflops=77.999927  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=142     util_mean=60% util_max=99% mem_peak=179.0GB power_peak=350W
+q3_40960_2048_1.0e-1_offline_rev_loose_main_dc2_fp8 residual=9.731163e+01 info=6917   DP/SP/HP/low=0/0/90/1050            potrf_s=0.38669   Tflops=59.240122  suspicious -                            wall_s=145     util_mean=1% util_max=89% mem_peak=176.2GB power_peak=317W
+q3_40960_2048_1.0e-1_offline_rev_loose_new_dc0_mxfp8 residual=9.731163e+01 info=6923   DP/SP/HP/low=0/0/90/1050            potrf_s=0.26350   Tflops=86.935874  suspicious DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=134     util_mean=76% util_max=76% mem_peak=176.2GB power_peak=321W
+q3_40960_2048_1.0e-1_offline_rev_loose_new_dc2_mxfp8 residual=9.731163e+01 info=6917   DP/SP/HP/low=0/0/90/1050            potrf_s=0.34753   Tflops=65.916200  suspicious DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=145     util_mean=1% util_max=67% mem_peak=176.2GB power_peak=309W
+q3_40960_2048_1.0e-1_offline_rev_loose_old_dc2_mxfp8 residual=9.731163e+01 info=6910   DP/SP/HP/low=0/0/90/1050            potrf_s=0.34013   Tflops=67.349348  suspicious DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=133     util_mean=36% util_max=76% mem_peak=176.2GB power_peak=298W
+q3_40960_2048_1.0e-2_offline_rev_main_dc2_fp8 residual=1.407016e-04 info=0      DP/SP/HP/low=0/0/770/370            potrf_s=0.35913   Tflops=63.785810  CORRECT  -                            wall_s=145     util_mean=73% util_max=73% mem_peak=179.0GB power_peak=328W
+q3_40960_2048_1.0e-2_offline_rev_new_dc0_mxfp8 residual=1.413326e-04 info=0      DP/SP/HP/low=0/0/770/370            potrf_s=0.25986   Tflops=88.153625  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=147     util_mean=16% util_max=16% mem_peak=179.0GB power_peak=298W
+q3_40960_2048_1.0e-2_offline_rev_new_dc2_mxfp8 residual=1.406904e-04 info=0      DP/SP/HP/low=0/0/770/370            potrf_s=0.34031   Tflops=67.315893  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=147     util_mean=37% util_max=72% mem_peak=179.1GB power_peak=304W
+q3_40960_2048_1.0e-2_offline_rev_old_dc2_mxfp8 residual=1.406904e-04 info=0      DP/SP/HP/low=0/0/770/370            potrf_s=0.34705   Tflops=66.007948  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=138     util_mean=50% util_max=71% mem_peak=179.0GB power_peak=323W
+q3_40960_2048_1.0e-2_online_rev_main_dc2_fp8 residual=1.663080e-04 info=0      DP/SP/HP/low=0/0/352/788            potrf_s=0.33069   Tflops=69.272383  CORRECT  -                            wall_s=139     util_mean=62% util_max=100% mem_peak=179.0GB power_peak=348W
+q3_40960_2048_1.0e-2_online_rev_new_dc0_mxfp8 residual=1.662041e-04 info=0      DP/SP/HP/low=0/0/352/788            potrf_s=0.25885   Tflops=88.496513  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=145     util_mean=22% util_max=22% mem_peak=179.0GB power_peak=304W
+q3_40960_2048_1.0e-2_online_rev_new_dc2_mxfp8 residual=1.662041e-04 info=0      DP/SP/HP/low=0/0/352/788            potrf_s=0.26835   Tflops=85.364959  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=136     util_mean=60% util_max=99% mem_peak=179.0GB power_peak=309W
+q3_40960_2048_1.0e-2_online_rev_old_dc2_mxfp8 residual=1.662041e-04 info=0      DP/SP/HP/low=0/0/352/788            potrf_s=0.27764   Tflops=82.512315  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=134     util_mean=60% util_max=99% mem_peak=179.0GB power_peak=330W
+q3_40960_2048_1.0e-4_offline_rev_main_dc2_fp8 residual=2.962740e-06 info=0      DP/SP/HP/low=0/752/319/69           potrf_s=0.47343   Tflops=48.387018  CORRECT  -                            wall_s=133     util_mean=63% util_max=100% mem_peak=179.0GB power_peak=468W
+q3_40960_2048_1.0e-4_offline_rev_new_dc0_mxfp8 residual=2.951305e-06 info=0      DP/SP/HP/low=0/752/319/69           potrf_s=0.45086   Tflops=50.808534  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=141     util_mean=73% util_max=100% mem_peak=179.0GB power_peak=448W
+q3_40960_2048_1.0e-4_offline_rev_new_dc2_mxfp8 residual=2.951305e-06 info=0      DP/SP/HP/low=0/752/319/69           potrf_s=0.45792   Tflops=50.025492  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=133     util_mean=2% util_max=100% mem_peak=179.0GB power_peak=442W
+q3_40960_2048_1.0e-4_offline_rev_new_dc2_nvfp4 residual=2.039759e-06 info=0      DP/SP/HP/low=0/752/338/50           potrf_s=0.47024   Tflops=48.715276  CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtMatmul wall_s=132     util_mean=53% util_max=97% mem_peak=179.0GB power_peak=440W
+q3_40960_2048_1.0e-4_offline_rev_old_dc2_mxfp8 residual=2.951305e-06 info=0      DP/SP/HP/low=0/752/319/69           potrf_s=0.51782   Tflops=44.239476  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=133     util_mean=60% util_max=100% mem_peak=179.0GB power_peak=460W
+q3_40960_2048_1.0e-4_offline_rev_old_dc2_nvfp4 residual=2.039759e-06 info=0      DP/SP/HP/low=0/752/338/50           potrf_s=0.46948   Tflops=48.794667  CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtMatmul wall_s=133     util_mean=58% util_max=99% mem_peak=179.0GB power_peak=464W
+q3_40960_2048_1.0e-4_online_rev_main_dc2_fp8 residual=2.030003e-06 info=0      DP/SP/HP/low=0/325/473/342          potrf_s=0.40448   Tflops=56.634163  CORRECT  -                            wall_s=133     util_mean=87% util_max=99% mem_peak=179.0GB power_peak=398W
+q3_40960_2048_1.0e-4_online_rev_new_dc0_mxfp8 residual=2.031426e-06 info=0      DP/SP/HP/low=0/325/473/342          potrf_s=0.34772   Tflops=65.879229  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=142     util_mean=76% util_max=96% mem_peak=179.0GB power_peak=364W
+q3_40960_2048_1.0e-4_online_rev_new_dc2_mxfp8 residual=2.031426e-06 info=0      DP/SP/HP/low=0/325/473/342          potrf_s=0.34370   Tflops=66.651158  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=134     util_mean=2% util_max=99% mem_peak=179.0GB power_peak=367W
+q3_40960_2048_1.0e-4_online_rev_new_dc2_nvfp4 residual=1.970813e-06 info=0      DP/SP/HP/low=0/325/569/246          potrf_s=0.35290   Tflops=64.912988  CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtMatmul wall_s=134     util_mean=1% util_max=100% mem_peak=179.0GB power_peak=387W
+q3_40960_2048_1.0e-4_online_rev_old_dc2_mxfp8 residual=2.031426e-06 info=0      DP/SP/HP/low=0/325/473/342          potrf_s=0.37250   Tflops=61.498168  CORRECT  DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=135     util_mean=61% util_max=100% mem_peak=179.0GB power_peak=386W
+q3_40960_2048_1.0e-4_online_rev_old_dc2_nvfp4 residual=1.970813e-06 info=0      DP/SP/HP/low=0/325/569/246          potrf_s=0.35655   Tflops=64.248298  CORRECT  DENSE_FP8 GEMMs: format= nvfp4:cublasLtMatmul wall_s=138     util_mean=43% util_max=100% mem_peak=179.0GB power_peak=365W
+q3_40960_2048_5.0e-1_offline_rev_loose_main_dc2_fp8 residual=1.018076e+02 info=4232   DP/SP/HP/low=0/0/0/1140             potrf_s=0.27368   Tflops=83.701452  suspicious -                            wall_s=140     util_mean=26% util_max=26% mem_peak=176.2GB power_peak=286W
+q3_40960_2048_5.0e-1_offline_rev_loose_new_dc0_mxfp8 residual=1.018076e+02 info=4232   DP/SP/HP/low=0/0/0/1140             potrf_s=0.27382   Tflops=83.659254  suspicious DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=131     util_mean=29% util_max=38% mem_peak=176.2GB power_peak=318W
+q3_40960_2048_5.0e-1_offline_rev_loose_new_dc2_mxfp8 residual=1.018076e+02 info=4232   DP/SP/HP/low=0/0/0/1140             potrf_s=0.25216   Tflops=90.848440  suspicious DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=139     util_mean=24% util_max=24% mem_peak=176.2GB power_peak=316W
+q3_40960_2048_5.0e-1_offline_rev_loose_old_dc2_mxfp8 residual=1.018076e+02 info=4232   DP/SP/HP/low=0/0/0/1140             potrf_s=0.36994   Tflops=61.923057  suspicious DENSE_FP8 GEMMs: format= mxfp8:cublasLtMatmul wall_s=130     util_mean=1% util_max=56% mem_peak=176.2GB power_peak=291W
