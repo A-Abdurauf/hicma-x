@@ -118,3 +118,78 @@ draw("fig6_eight.png", "Four and eight GB200 at N = 286,720, 2D Matérn (1, 0.1,
      ["4 GPUs, one node", "8 GPUs, two nodes"], "", LEG + [(NV, "pull request 15, NVFP4", ("ONLINE",))],
      "Two nodes with one MPI rank and 4 GPUs each, tiles sent host to host over RoCE; both builds with the PaRSEC patch. Means of 1 to 3 runs, 30 November. Low-tier points on 4 GPUs other than MXFP8 ONLINE: batch of 29-30 November.")
 print("figures written")
+
+# ---------------------------------------------------------------- figures of the night of 30 November
+from data import WS, WS_DP, PEAK, G8v, DROP, UNS, K32
+
+def weak():
+    """Weak scaling in the form of Fig. 9 of the paper: Tflop/s against the matrix size on 1, 4 and 8 GPUs."""
+    col = {"1e-4": "#2ca02c", "1e-6": "#ff7f0e", "1e-8": "#1f77b4"}; red = "#d62728"
+    f, axs = plt.subplots(1, 3, figsize=(16.7, 5.9))
+    for ax, (g, lab) in zip(axs, ((1, "(a) 1 GB200 GPU"), (4, "(b) 4 GB200 GPUs, one node"), (8, "(c) 8 GB200 GPUs, two nodes"))):
+        Ns = sorted({n for (gg, n, c) in WS if gg == g}); x = list(range(len(Ns))); last = {}
+        for acc in ("1e-4", "1e-6", "1e-8"):
+            for mode in ("online", "offline"):
+                ys = [WS.get((g, n, acc + ":" + mode)) for n in Ns]; st = MODE[mode.upper()]
+                px = [i for i, y in zip(x, ys) if y is not None]; py = [y for y in ys if y is not None]
+                ax.plot(px, py, color=col[acc], lw=1.9, ls=st["ls"], marker=st["marker"], ms=st["ms"], mec=SURF, mew=0.8, zorder=4)
+                last[(acc, mode)] = ys[-1]
+        fy = [WS.get((g, n, "fp64")) for n in Ns]
+        ax.plot(x, fy, color=red, lw=1.9, marker="*", ms=10.5, mec=SURF, mew=0.8, zorder=5)
+        ax.axhline(PEAK * g, color=red, ls=(0, (5, 3)), lw=1.3, zorder=2)
+        xe = x[-1] + 0.12
+        ax.text(xe, fy[-1], f"{100 * fy[-1] / (PEAK * g):.0f}%", color=red, fontsize=9, va="center", fontweight="bold")
+        for acc in ("1e-4", "1e-6", "1e-8"):
+            on, off = last[(acc, "online")], last[(acc, "offline")]
+            if on and off: ax.text(xe, (on + off) / 2, f"{on / off:.1f}X", color=col[acc], fontsize=9, va="center", fontweight="bold")
+        on4 = last[("1e-4", "online")]
+        if on4: ax.annotate(f"{on4 / fy[-1]:.1f}X", (x[-1], on4), (x[-1] - 0.1, on4 * 1.045), fontsize=10, fontweight="bold", ha="center", color=INK)
+        ax.set_xticks(x); ax.set_xticklabels([str(n) for n in Ns], rotation=35, ha="right"); ax.set_xlim(-0.3, x[-1] + 0.85); ax.set_ylim(bottom=0)
+        ax.set_xlabel("Matrix Size"); ax.set_ylabel("Performance (Tflop/s)"); ax.set_title(lab); ax.grid(True, color=GRID, lw=0.8); ax.set_axisbelow(True)
+    h = [Line2D([], [], color=col[a], lw=1.9, ls=MODE[m]["ls"], marker=MODE[m]["marker"], ms=MODE[m]["ms"], mec=SURF, label=f"{a.replace('1e-', '1e-0')}: {m}") for a in col for m in ("ONLINE", "OFFLINE")]
+    h += [Line2D([], [], color=red, lw=1.9, marker="*", ms=10.5, mec=SURF, label="FP64 (accuracy 1e-16)"), Line2D([], [], color=red, lw=1.3, ls=(0, (5, 3)), label=f"Peak FP64 ({PEAK:.1f} Tflop/s per GPU, measured DGEMM)")]
+    f.legend(handles=h, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 0.94), fontsize=10, handlelength=3.0, columnspacing=1.8)
+    f.suptitle("Weak scaling on GB200 in the form of Fig. 9 of the paper: 3D squared exponential, tile 2,048, low tier MXFP8", x=0.01, y=0.995, ha="left", fontsize=13.5, fontweight="bold")
+    lo = min(WS_DP.values())
+    f.text(0.01, 0.012, f"Pull request 15 (with the PaRSEC patch for two nodes), one run each, 30 November. Right of each panel: ONLINE over OFFLINE, and FP64 as a share of the peak. FP64 line: {100 * lo:.0f} to 100 % of its GEMMs in FP64.", fontsize=9, color=INK2, ha="left", va="bottom")
+    f.tight_layout(rect=(0, 0.05, 1, 0.83)); f.savefig(os.path.join(HERE, "fig9_weak.png"), dpi=144); plt.close(f)
+weak()
+
+A3f = [("1e-4", "1.0e-4"), ("1e-6", "1.0e-6"), ("1e-8", "1.0e-8")]
+def eight(mode):
+    q = "k8_286720_2048_"; d = {"g4": [], "up8": [], "pr8": [], "mx8": []}
+    for a, al in A3f:
+        t4, tu, tp, tm = ("g4_n1_no", "g8_n2_mainno", "g8_n2_no", "g8_n2_mxfp8") if a == "1e-4" else ("g4g_pr_no", "g8g_main_no", "g8g_pr_no", "g8g_pr_mx")
+        for k, t in zip(("g4", "up8", "pr8", "mx8"), (t4, tu, tp, tm)): d[k].append(G8v(f"{q}{al}_{mode}_{t}"))
+    return d
+bars("fig8_eight_acc.png", "Four and eight GB200 at N = 286,720, 2D Matérn (1, 0.1, 0.5)", [("ONLINE", eight("online")), ("OFFLINE", eight("offline"))], [a for a, _ in A3f],
+     [("g4", 5, "4 GPUs, one node: pull request 15, no low tier"), ("up8", UP, "8 GPUs, two nodes: upstream, no low tier"), ("pr8", PR, "8 GPUs: pull request 15, no low tier"), ("mx8", NV, "8 GPUs: pull request 15, MXFP8")],
+     "Cast in every GEMM (no copies), one MPI rank and 4 GPUs per node, means of 1 to 3 runs, 30 November; x axis: requested accuracy.")
+
+A4 = ["1e-2", "1e-4", "1e-6", "1e-8"]
+def drop(mode): return {v: [DROP.get((143360, a, mode, v), (None,))[0] for a in A4] for v in ("no", "mxfp8", "mxfp4", "nvfp4")}
+bars("fig10_mxfp4.png", "One GB200, N = 143,360, 2D Matérn: MXFP4 as a drop-in for MXFP8 (cast and encode in every GEMM)", [("ONLINE", drop("ONLINE")), ("OFFLINE", drop("OFFLINE"))], A4,
+     [("no", PR, "no low tier (FP16)"), ("mxfp8", NV, "MXFP8 (cuBLASLt kernel)"), ("mxfp4", EX, "MXFP4 (CUTLASS kernel)"), ("nvfp4", 4, "NVFP4 (cuBLASLt kernel)")],
+     "Branch mx-formats, no-saturation scale rule for MXFP8 and MXFP4, no copies kept, PaRSEC at 95 % of the GPU memory, one run each, 30 November; x axis: requested accuracy.")
+
+AU = ["1e-4", "1e-5", "1e-6", "1e-7", "1e-8", "1e-9"]
+def uns(mode): return {w: [UNS[(a, mode, w)][0] if (a, mode, w) in UNS and UNS[(a, mode, "pr")][1] == "0" else None for a in AU] for w in ("up", "pr")}
+bars("fig11_unscaled.png", "One GB200, N = 143,360, 2D Matérn: unscaled FP8 as the low tier, pull request against upstream", [("ONLINE", uns("ONLINE")), ("OFFLINE", uns("OFFLINE"))], AU,
+     [("up", UP, "upstream main, unscaled FP8"), ("pr", PR, "pull request 15, unscaled FP8")],
+     "--fp8_scaling 0, one run each, 30 November; x axis: requested accuracy. Cases that lose positive definiteness are left out (1e-2, 1e-3, and 1e-4 ONLINE); one upstream run failed at start-up.", gain=("up", "pr"))
+
+def fp32k():
+    names = [("cublasSgemm as it is", "SGEMM\nas it is"), ("cublasSgemm, 2 chunks along k", "SGEMM\n2 chunks"), ("cublasSgemm, 4 chunks along k", "SGEMM\n4 chunks"), ("cublasSgemm, 8 chunks along k", "SGEMM\n8 chunks"),
+             ("FP32 emulated by 3 x BF16", "3 x BF16\nemulation"), ("FP32 emulated by 3 x BF16, eager, 2 chunks", "3 x BF16\n2 chunks")]
+    f, axs = plt.subplots(1, 2, figsize=(16.7, 5.6))
+    for ax, (j, title, fmt, scale) in zip(axs, ((0, "Time of one FP32 GEMM (microseconds)", "{:.0f}", 1.0), (1, "Error against the exact product (Frobenius norm, x 1e-7)", "{:.2f}", 1e7))):
+        ys = [K32[k][j] * scale for k, _ in names]
+        for i, y in enumerate(ys):
+            ax.bar(i, y, 0.62, color=C[EX] if "BF16" in names[i][0] else C[PR], zorder=3)
+            ax.text(i, y + 0.012 * max(ys), fmt.format(y), ha="center", va="bottom", fontsize=10.5, fontweight="bold", color=INK)
+        ax.set_xticks(range(len(names))); ax.set_xticklabels([n for _, n in names]); ax.set_title(title); ax.grid(True, axis="y", color=GRID, lw=0.8); ax.set_axisbelow(True); ax.set_ylim(0, max(ys) * 1.15)
+    f.suptitle("FP32 GEMM at tile size (2,048 x 2,048, k = 2,048) on one GB200: cuBLAS as it is, the chunked sum, and cuBLAS's emulation on tensor cores", x=0.01, y=0.995, ha="left", fontsize=13.5, fontweight="bold")
+    f.text(0.01, 0.012, "C = A B^T with positive entries (the worst case for a sum in one pass), one stream, 30 November. Orange: cublasSgemm, not on tensor cores. Green: CUBLAS_FP32_EMULATED_BF16X9_MATH, each operand split in three BF16 pieces.", fontsize=9, color=INK2, ha="left", va="bottom")
+    f.tight_layout(rect=(0, 0.06, 1, 0.93)); f.savefig(os.path.join(HERE, "fig12_fp32.png"), dpi=144); plt.close(f)
+fp32k()
+print("night figures written")

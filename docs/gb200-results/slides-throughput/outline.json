@@ -64,6 +64,14 @@
    "notes": "Upstream's FP8 cast runs one thread per entry; with several PaRSEC streams on the GPU it is the slowest cast. The pull request casts 4 rows per thread with 16-byte loads. Same bits, checked by tests/testing_fp8_cast."
   },
   {
+   "layout": "Figure",
+   "title": "Unscaled FP8: pull request against upstream",
+   "topic": "Unscaled FP8",
+   "image": "fig11_unscaled.png",
+   "caption": "**Figure 2**  The faster cast serves unscaled FP8 too: 1.01 to 1.33 times upstream where the factorization stays positive definite.",
+   "notes": "Unscaled FP8 is --fp8_scaling 0, the FP8 of the paper; it uses the same cast kernel as FP8 scaled per tile without the scale. At 1e-2 and 1e-3 (both modes) and at 1e-4 ONLINE both builds lose positive definiteness with it, so those cases are left out; there the pull request is up to 1.75 times faster. One upstream run (1e-6 OFFLINE) failed at start-up."
+  },
+  {
    "layout": "Title and content",
    "title": "The low tiers are level with FP16, not ahead",
    "topic": "Low tiers",
@@ -78,10 +86,18 @@
   },
   {
    "layout": "Figure",
+   "title": "MXFP4 as a drop-in for MXFP8",
+   "topic": "MXFP4",
+   "image": "fig10_mxfp4.png",
+   "caption": "**Figure 3**  1e-2 ONLINE: FP16 alone 321, MXFP8 330, MXFP4 330, NVFP4 286 Tflop/s. Relative error (N = 40,960): 1.8e-04 and 3.7e-04.",
+   "notes": "Settings: branch mx-formats, one GPU, cast or encode in every GEMM (no copies), no-saturation scale rule, PaRSEC at 95 percent of the GPU memory, one run each; three repeats of the ONLINE cases at 1e-2 and 1e-4 give 324, 327, 324, 282 and 276, 269, 273, 258 Tflop/s for FP16 alone, MXFP8, MXFP4, NVFP4. MXFP4 equals MXFP8: at tile 2,048 its kernel (CUTLASS) takes 13 microseconds against 11 for MXFP8 (cuBLASLt), and the two encodes about 28 for both; fewer GEMMs qualify for 4 bits (26,856 against 34,126 at 1e-4 ONLINE). Positive definiteness kept in every case on this matrix. Relative errors at N = 40,960, 1e-2 OFFLINE: 6.3e-05 MXFP8, 1.2e-04 MXFP4, 6.7e-05 NVFP4; 1e-4 ONLINE: 3.2e-06, 3.8e-06, 2.4e-06; equal at 1e-6."
+  },
+  {
+   "layout": "Figure",
    "title": "Casting a tile once, not in every GEMM",
    "topic": "Copies",
    "image": "fig2_copies.png",
-   "caption": "**Figure 2**  Experiment, not in the pull request. Orange: cast in every GEMM. Green: copies kept per tile, with the gain.",
+   "caption": "**Figure 4**  Experiment, not in the pull request. Orange: cast in every GEMM. Green: copies kept per tile, with the gain.",
    "notes": "By default the tiles a GEMM reads are stored in FP32 or FP64, so every FP16 or low-tier GEMM casts both operands. The patch keeps, per tile and per GPU, the FP16 copy and the MXFP8 or NVFP4 codes, and reuses them in every GEMM: 20 to 45 times fewer encodes, identical residuals. Left panel: no low tier, FP16 copy kept. Middle and right: MXFP8 or NVFP4 codes and the FP16 copy kept. At 1e-6 and tighter the gain is 0 to 3 percent. Memory is reserved before the factorization; PaRSEC gets 80 percent of the GPU memory instead of 95."
   },
   {
@@ -97,7 +113,7 @@
    "title": "Tile size 2,048 is the fastest",
    "topic": "Tile size",
    "image": "fig7_tile.png",
-   "caption": "**Figure 3**  Relative error at N = 40,960, 1e-8, no low tier: 5.9e-08, 7.5e-08 and 2.4e-07 for tiles 1,024, 2,048 and 4,096.",
+   "caption": "**Figure 5**  Relative error at N = 40,960, 1e-8, no low tier: 5.9e-08, 7.5e-08 and 2.4e-07 for tiles 1,024, 2,048 and 4,096.",
    "notes": "Tile 1,024 gives four times as many tiles and eight times as many GEMMs of an eighth of the work: the casts and the task overhead weigh more, and it is 21 to 78 percent slower. Tile 4,096 is 4 to 16 percent slower and less accurate at tight accuracy, the sums of an FP32 GEMM being twice as long: at 1e-6 the relative error at N = 40,960 is 2.7e-07, 4.9e-07 and 9.1e-07; at 1e-4 2.2e-06, 1.8e-06 and 1.9e-06. Tile 8,192 was not run because 4,096 did not gain. The same holds with the FP16 copy and with MXFP8 codes kept per tile."
   },
   {
@@ -131,7 +147,7 @@
    "title": "Four GPUs on the 3D squared exponential",
    "topic": "3D problem",
    "image": "fig4_four3d.png",
-   "caption": "**Figure 4**  N = 286,720. Pull request over upstream: 1.02 to 1.12 without a low tier, 1.06 to 1.32 with FP8 per tile.",
+   "caption": "**Figure 6**  N = 286,720. Pull request over upstream: 1.02 to 1.12 without a low tier, 1.06 to 1.32 with FP8 per tile.",
    "notes": "140 by 140 tiles, 447,580 GEMMs. One run at a time on a node with all 144 cores; every node first ran the same reference (605 to 612 Tflop/s over six nodes). Relative errors of the same options at N = 40,960: 1.3e-06 to 3.0e-06 at 1e-4, 2.8e-07 to 7.2e-07 at 1e-6, 1.3e-08 to 1.8e-08 at 1e-8."
   },
   {
@@ -139,7 +155,7 @@
    "title": "Four GPUs on 2D Matérn, with tile copies",
    "topic": "2D Matérn",
    "image": "fig5_four2d.png",
-   "caption": "**Figure 5**  N = 286,720, 1e-4 ONLINE: upstream 762, pull request 774, with the FP16 copy 813, MXFP8 with both copies 850 Tflop/s.",
+   "caption": "**Figure 7**  N = 286,720, 1e-4 ONLINE: upstream 762, pull request 774, with the FP16 copy 813, MXFP8 with both copies 850 Tflop/s.",
    "notes": "Six bars per accuracy: upstream without a low tier and with FP8 per tile, the pull request without a low tier and with MXFP8, and the two experiment variants with copies. The copies help ONLINE at 1e-4 and 1e-6 (plus 3 to 10 percent) and do nothing OFFLINE at 1e-6 and 1e-8, where almost no GEMM runs below FP32."
   },
   {
@@ -150,18 +166,18 @@
    "layout": "Key result",
    "mode": "dark",
    "topic": "Peak",
-   "figure": "1,176",
-   "statement": "Tflop/s on eight GB200: pull request 15, ONLINE at 1e-4, N = 286,720",
-   "caption": "2D Matérn, no low tier, mean of three runs (1,164 to 1,198). With MXFP8: 1,168. Four GPUs in the same job: 729. Upstream on eight: 1,149. Relative error not measured at this size.",
-   "notes": "Two nodes, gb200-001 and gb200-002, one MPI rank with four GPUs and 144 cores each. Upstream with its FP8 per tile: 1,035. Later runs at N = 405,504, the size of the paper's 1 Pflop/s run, gave about 1,270 to 1,340 Tflop/s ONLINE; they were made after the cluster's GPU clock changed and are kept off the slides until they are repeated at the full clock."
+   "figure": "1,341",
+   "statement": "Tflop/s on eight GB200: pull request 15 with MXFP8, ONLINE at 1e-4, N = 405,504",
+   "caption": "2D Matérn, means of two runs. No low tier: 1,285. Upstream: 1,277 without a low tier, 1,082 with FP8 per tile. With the FP16 copy kept per tile (experiment): 1,370. Relative error not measured at this size.",
+   "notes": "Two nodes, gb200-001 and gb200-002, one MPI rank with four GPUs and 144 cores each; N = 405,504 is 198 by 198 tiles, the size of the paper's 1 Pflop/s run on eight GH200 nodes (another matrix there). Runs: MXFP8 1,358 and 1,324; no low tier 1,303 and 1,267; FP16 copy 1,361 and 1,378; MXFP8 codes and FP16 copy 1,338 and 1,311 (the 80 GiB of copies per GPU are full at this size). OFFLINE: 861 for the pull request, 810 for upstream. One node cannot hold this size; two nodes used 1,098 GiB of host memory each of 1,704."
   },
   {
    "layout": "Figure",
-   "title": "Four against eight GPUs at 1e-4",
+   "title": "Four against eight GPUs at N = 286,720",
    "topic": "Scaling",
-   "image": "fig6_eight.png",
-   "caption": "**Figure 6**  Eight over four GPUs, pull request without a low tier: 1.94 OFFLINE, 1.61 ONLINE. Same relative error as one rank.",
-   "notes": "Four GPUs split two and two over the nodes gave 799 Tflop/s ONLINE, more than four GPUs in one node (718 and 740): the network is not the limit, one process driving four GPUs is. Relative errors of two ranks and one rank have the same digits in 12 of 12 pairs at N = 32,768 to 57,344, for example 3.70e-06 with MXFP8 ONLINE and 2.05e-06 without a low tier at N = 57,344."
+   "image": "fig8_eight_acc.png",
+   "caption": "**Figure 8**  Eight over four GPUs, pull request without a low tier: 1.61, 1.79 and 1.94 ONLINE at 1e-4, 1e-6 and 1e-8; 1.94 to 1.96 OFFLINE.",
+   "notes": "Cast in every GEMM, no copies. Four GPUs split two and two over the nodes gave 799 Tflop/s ONLINE at 1e-4, more than four GPUs in one node (718 and 740): the network is not the limit, one process driving four GPUs is. The pull request is 1.02 to 1.04 times upstream ONLINE and 1.00 to 1.06 OFFLINE on eight GPUs; MXFP8 equals no low tier at 1e-6 and 1e-8. Relative errors of two ranks and one rank have the same digits in 12 of 12 pairs at N = 32,768 to 57,344."
   },
   {
    "layout": "Title and content",
@@ -181,6 +197,46 @@
   },
   {
    "layout": "Section",
+   "title": "Weak scaling"
+  },
+  {
+   "layout": "Figure",
+   "title": "Weak scaling, as Fig. 9 of the paper",
+   "topic": "Weak scaling",
+   "image": "fig9_weak.png",
+   "caption": "**Figure 9**  ONLINE at 1e-4 on the largest matrices: 263, 764 and 1,312 Tflop/s on 1, 4 and 8 GPUs; 7.3, 5.1 and 4.3 times FP64.",
+   "notes": "The sizes are those of the paper's figure (Vista, GH200): 32,768 to 147,456 on one GPU, to 262,144 on four, 45,056 to 405,504 on eight. Matrix: 3D squared exponential, tile 2,048, low tier MXFP8, cast in every GEMM, one run each. Peak FP64 is the measured cuBLAS DGEMM rate of one GPU at n = 16,384, 37.1 Tflop/s, times the number of GPUs. The FP64 line is a run at requested accuracy 1e-16: every GEMM is in FP64 at N = 40,960 (residual 9.0e-16), but at the large sizes 13 percent of them still fall below FP64, which is why the line reaches the peak; a strict FP64-only run is still to do. ONLINE over OFFLINE at the largest sizes: 2.1, 1.8, 1.4 on one GPU; 1.2, 1.8, 1.6 on four; 1.0, 1.6, 1.6 on eight (1e-4, 1e-6, 1e-8)."
+  },
+  {
+   "layout": "Section",
+   "title": "FP32 and FP64 tiers"
+  },
+  {
+   "layout": "Figure",
+   "title": "FP32 on tensor cores: faster, more accurate",
+   "topic": "FP32 tier",
+   "image": "fig12_fp32.png",
+   "caption": "**Figure 10**  FP32 emulated by 3 x BF16: 2.7 times faster than SGEMM at tile size, error 1.6e-07 against 6.0e-07.",
+   "notes": "cublasSgemm does not use tensor cores and adds the 2,048 products of an entry in one pass; that is why FP32 errors on GB200 are above those of earlier GPUs. Summing in chunks fixes the error and costs time (340 against 294 microseconds for 4 chunks). cuBLAS 13 can emulate FP32 with three BF16 pieces per operand on tensor cores (CUBLAS_FP32_EMULATED_BF16X9_MATH): 108 microseconds and the error of the 4-chunk sum. First factorization with it (experiment switch, N = 40,960, 1e-8 OFFLINE, 2D Matern): relative error 4.86e-09 against 2.29e-08, 37.7 against 34.5 Tflop/s. The runs at N = 143,360 are queued. cuBLASLt offers one FP32 algorithm here and no split of the sum."
+  },
+  {
+   "layout": "Title and content",
+   "title": "Emulated FP64 (Ozaki scheme): little at tile 2,048",
+   "topic": "FP64 tier",
+   "bullets": [
+    "cuBLAS 13 has it built in: fixed-point emulation",
+    "No PaRSEC support needed: a switch on the cuBLAS handle",
+    "Tile 2,048: 495 against 495 to 511 µs on one stream",
+    [
+     "362 µs with 8 streams (1.3 times faster)"
+    ],
+    "Tile 4,096: 1.5 to 1.8 times faster",
+    "FP64-accurate: error 1e-14 against DGEMM"
+   ],
+   "notes": "cublasSetMathMode(handle, CUBLAS_FP64_EMULATED_FIXEDPOINT_MATH); with the default strategy cuBLAS does not emulate at 2,048 because it expects no gain, with the eager strategy it does. Measured on one GB200 at the full clock, 30 November. On FP32 operands promoted to FP64 with the mantissa capped at 24 or 32 bits it is slower than SGEMM at this size (605 against 295 microseconds). The factorization runs at 1e-8 with the emulation are queued; a third-party library (GEMMul8, Ozaki scheme II) is ready to try as well."
+  },
+  {
+   "layout": "Section",
    "title": "Summary"
   },
   {
@@ -192,10 +248,10 @@
     [
      "Up to 1.42 times without a low tier, 2.14 with FP8 per tile"
     ],
-    "No low tier beats FP16 alone",
+    "No low tier beats FP16 alone; MXFP4 equals MXFP8",
     "Copies kept per tile add up to 19% at loose accuracy",
-    "At 1e-6 and tighter, FP32 and FP64 GEMMs set the time",
-    "Eight GPUs: 1.18 Pflop/s, 1.6 to 1.9 times four"
+    "FP32 emulated on tensor cores: faster and more accurate",
+    "Eight GPUs: 1.34 Pflop/s at N = 405,504"
    ],
    "notes": "On four GPUs the pull request is 1.02 to 1.12 times upstream without a low tier and 1.06 to 1.32 with FP8 per tile; on eight 1.02 ONLINE and 1.06 OFFLINE, and MXFP8 is 1.13 and 1.07 times upstream's FP8 per tile. Relative errors are those of upstream on unchanged options."
   },
@@ -204,13 +260,13 @@
    "title": "Next steps",
    "topic": "Next",
    "bullets": [
+    "Factorizations with the FP32 emulation at N = 143,360",
     "Propose the PaRSEC fix to its maintainers",
     "Free the tile copies after their panel",
     [
      "From 50 to 80 GiB per GPU to a few GiB (estimate)"
     ],
-    "N = 405,504 on eight GPUs at the full clock",
-    "TRSM: about half of the GPU stream time",
+    "A strict FP64-only line for the weak-scaling figure",
     "Pull request text: it has run on Blackwell"
    ],
    "notes": "The pull request is still a draft and its description still says it was not run on Blackwell. Upstream CI on it waits for a maintainer's approval. The copies on eight GPUs were tried after the clock change: about 2 to 3 percent at N = 405,504, with the 80 GiB of copies per GPU full; residuals identical."

@@ -1,0 +1,66 @@
+# Kernel timings of the branch mx-formats at the full clock (tests/testing_mx_native --time)
+PASS mxfp16     tf32     m=100   n=60    k=40    ldc=100   A:2 B:4 bytes  ||native-emulated||/||A B^T|| = 1.144e-07
+
+Timing, C(2048 x 2048) -= A B^T, k = 2048, FP32 operands and FP32 C, mean of 10:
+  FP64 cublasDgemm                                 0.497 ms      34.6 Tflop/s
+  FP32 cublasSgemm                                 0.299 ms      57.4 Tflop/s
+  FP16 cublasGemmEx (FP16 operands ready)          0.018 ms     929.2 Tflop/s
+  mxfp8, encode one FP64 operand                   0.021 ms      1.77 TB/s
+  mxfp8, encode one FP32 operand                   0.026 ms      0.83 TB/s
+  mxfp8, encode one FP16 operand                   0.015 ms      0.85 TB/s
+  mxfp6_e2m3, encode one FP64 operand              0.022 ms      1.68 TB/s
+  mxfp6_e2m3, encode one FP32 operand              0.015 ms      1.34 TB/s
+  mxfp6_e2m3, encode one FP16 operand              0.015 ms      0.78 TB/s
+  mxfp6_e3m2, encode one FP64 operand              0.022 ms      1.68 TB/s
+  mxfp6_e3m2, encode one FP32 operand              0.015 ms      1.35 TB/s
+  mxfp6_e3m2, encode one FP16 operand              0.015 ms      0.77 TB/s
+  mxfp4, encode one FP64 operand                   0.021 ms      1.69 TB/s
+  mxfp4, encode one FP32 operand                   0.015 ms      1.27 TB/s
+  mxfp4, encode one FP16 operand                   0.014 ms      0.74 TB/s
+  mxfp16, encode one FP64 operand                  0.015 ms      2.82 TB/s
+  mxfp16, encode one FP32 operand                  0.014 ms      1.85 TB/s
+  mxfp16, encode one FP16 operand                  0.011 ms      1.51 TB/s
+  mxfp8 cublaslt, GEMM alone                       0.011 ms    1535.7 Tflop/s
+  mxfp8 cublaslt, encode A and B + GEMM            0.039 ms     442.5 Tflop/s
+  mxfp8 cutlass, GEMM alone                        0.016 ms    1083.3 Tflop/s
+  mxfp8 cutlass, encode A and B + GEMM             0.045 ms     385.9 Tflop/s
+  mxfp6_e2m3 cutlass, GEMM alone                   0.018 ms     973.5 Tflop/s
+  mxfp6_e2m3 cutlass, encode A and B + GEMM        0.046 ms     376.7 Tflop/s
+  mxfp6_e3m2 cutlass, GEMM alone                   0.017 ms     988.2 Tflop/s
+  mxfp6_e3m2 cutlass, encode A and B + GEMM        0.046 ms     374.2 Tflop/s
+  mxfp4 cutlass, GEMM alone                        0.013 ms    1314.9 Tflop/s
+  mxfp4 cutlass, encode A and B + GEMM             0.041 ms     414.9 Tflop/s
+  mxfp16 tf32, GEMM alone                          0.030 ms     576.3 Tflop/s
+  mxfp16 tf32, encode A and B + GEMM               0.058 ms     296.2 Tflop/s
+
+Timing, C(4096 x 4096) -= A B^T, k = 4096, FP32 operands and FP32 C, mean of 10:
+  FP64 cublasDgemm                                 3.784 ms      36.3 Tflop/s
+  FP32 cublasSgemm                                 2.344 ms      58.6 Tflop/s
+  FP16 cublasGemmEx (FP16 operands ready)          0.098 ms    1405.8 Tflop/s
+  mxfp8, encode one FP64 operand                   0.080 ms      1.89 TB/s
+  mxfp8, encode one FP32 operand                   0.041 ms      2.07 TB/s
+  mxfp8, encode one FP16 operand                   0.037 ms      1.37 TB/s
+  mxfp6_e2m3, encode one FP64 operand              0.078 ms      1.88 TB/s
+  mxfp6_e2m3, encode one FP32 operand              0.040 ms      2.02 TB/s
+  mxfp6_e2m3, encode one FP16 operand              0.037 ms      1.27 TB/s
+  mxfp6_e3m2, encode one FP64 operand              0.078 ms      1.89 TB/s
+  mxfp6_e3m2, encode one FP32 operand              0.040 ms      2.02 TB/s
+  mxfp6_e3m2, encode one FP16 operand              0.037 ms      1.26 TB/s
+  mxfp4, encode one FP64 operand                   0.076 ms      1.88 TB/s
+  mxfp4, encode one FP32 operand                   0.039 ms      1.93 TB/s
+  mxfp4, encode one FP16 operand                   0.037 ms      1.16 TB/s
+  mxfp16, encode one FP64 operand                  0.051 ms      3.31 TB/s
+  mxfp16, encode one FP32 operand                  0.035 ms      2.93 TB/s
+  mxfp16, encode one FP16 operand                  0.030 ms      2.29 TB/s
+  mxfp8 cublaslt, GEMM alone                       0.052 ms    2655.7 Tflop/s
+  mxfp8 cublaslt, encode A and B + GEMM            0.133 ms    1032.0 Tflop/s
+  mxfp8 cutlass, GEMM alone                        0.069 ms    2002.8 Tflop/s
+  mxfp8 cutlass, encode A and B + GEMM             0.153 ms     897.7 Tflop/s
+  mxfp6_e2m3 cutlass, GEMM alone                   0.075 ms    1842.4 Tflop/s
+  mxfp6_e2m3 cutlass, encode A and B + GEMM        0.160 ms     859.0 Tflop/s
+  mxfp6_e3m2 cutlass, GEMM alone                   0.074 ms    1858.2 Tflop/s
+  mxfp6_e3m2 cutlass, encode A and B + GEMM        0.160 ms     859.4 Tflop/s
+  mxfp4 cutlass, GEMM alone                        0.043 ms    3198.8 Tflop/s
+  mxfp4 cutlass, encode A and B + GEMM             0.125 ms    1096.6 Tflop/s
+  mxfp16 tf32, GEMM alone                          0.167 ms     822.4 Tflop/s
+  mxfp16 tf32, encode A and B + GEMM               0.240 ms     573.4 Tflop/s

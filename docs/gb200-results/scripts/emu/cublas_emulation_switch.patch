@@ -1,0 +1,45 @@
+diff --git a/src/core/hicma_parsec_gpu.c b/src/core/hicma_parsec_gpu.c
+index 0a58c8e..e88d57e 100644
+--- a/src/core/hicma_parsec_gpu.c
++++ b/src/core/hicma_parsec_gpu.c
+@@ -11,6 +11,24 @@
+ #include "hicma_parsec_gpu.h"
+ #include "parsec/utils/zone_malloc.h"
+ 
++/* Experiment (branch of the private fork only): cuBLAS's own emulated GEMMs on a handle. HICMA_CUBLAS_EMULATION is a bit mask:
++ * 1: FP64 GEMMs by fixed-point emulation on tensor cores (CUBLAS_FP64_EMULATED_FIXEDPOINT_MATH, the Ozaki scheme),
++ * 2: FP32 GEMMs by 3 x BF16 (CUBLAS_FP32_EMULATED_BF16X9_MATH),
++ * 4: emulate whenever possible (CUBLAS_EMULATION_STRATEGY_EAGER) and not only when cuBLAS expects a gain. */
++static void hicma_cublas_emulation(cublasHandle_t h)
++{
++    const char *e = getenv("HICMA_CUBLAS_EMULATION");
++    int m = (NULL == e) ? 0 : atoi(e);
++    static int said = 0;
++    if( 0 == (m & 3) ) return;
++    int mode = (int)CUBLAS_DEFAULT_MATH;
++    if( m & 1 ) mode |= (int)CUBLAS_FP64_EMULATED_FIXEDPOINT_MATH;
++    if( m & 2 ) mode |= (int)CUBLAS_FP32_EMULATED_BF16X9_MATH;
++    cublasStatus_t s1 = cublasSetMathMode(h, (cublasMath_t)mode);
++    cublasStatus_t s2 = (m & 4) ? cublasSetEmulationStrategy(h, CUBLAS_EMULATION_STRATEGY_EAGER) : CUBLAS_STATUS_SUCCESS;
++    if( 0 == said++ ) fprintf(stderr, "HICMA_CUBLAS_EMULATION=%d: cuBLAS math mode %d (status %d), eager strategy %d (status %d)\n", m, mode, (int)s1, (m & 4) ? 1 : 0, (int)s2);
++}
++
+ /* Release builds compile assert() out, so a failed cuBLAS/cuSOLVER handle
+  * creation (for example when several ranks share one GPU and the first one
+  * reserved most of its memory) used to crash later in cublasSetStream with a
+@@ -496,6 +514,7 @@ void gpu_handle_init( hicma_parsec_data_t *data ) {
+             status = cublasCreate(&handle_cublas_gpu);
+             HICMA_GPU_HANDLE_CHECK(CUBLAS_STATUS_SUCCESS == status, "cublasCreate");
+             cublasSetStream( handle_cublas_gpu, cuda_stream->cuda_stream );
++            hicma_cublas_emulation( handle_cublas_gpu );
+             HICMA_GPU_HANDLE_CHECK(CUBLAS_STATUS_SUCCESS == status, "cuBLAS handle setup");
+             data->ws_gpu->gpu_workspace[i].stream_workspace[j].handle_cublas = handle_cublas_gpu;
+ 
+@@ -786,6 +805,7 @@ void gpu_temporay_buffer_init( hicma_parsec_data_t *data, hicma_parsec_params_t
+             status = cublasCreate(&handle_cublas_gpu);
+             HICMA_GPU_HANDLE_CHECK(CUBLAS_STATUS_SUCCESS == status, "cublasCreate");
+             cublasSetStream( handle_cublas_gpu, cuda_stream->cuda_stream );
++            hicma_cublas_emulation( handle_cublas_gpu );
+             HICMA_GPU_HANDLE_CHECK(CUBLAS_STATUS_SUCCESS == status, "cuBLAS handle setup");
+             data->ws_gpu->gpu_workspace[i].stream_workspace[j].handle_cublas = handle_cublas_gpu;
+ 

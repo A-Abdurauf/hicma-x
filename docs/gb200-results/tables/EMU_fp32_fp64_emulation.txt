@@ -1,0 +1,109 @@
+# cuBLAS 13.1 built-in emulated GEMMs against the native ones (emu_bench.cu, gb200-001, 30 November): FP64 by fixed-point emulation, FP32 by 3 x BF16
+FP64 native                        n=2048 streams=1      495.3 us per GEMM     34.7 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation         n=2048 streams=1      494.9 us per GEMM     34.7 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation, eager  n=2048 streams=1      511.0 us per GEMM     33.6 Tflop/s  error vs native 3.200e-14  (status mode 0 strategy 0 gemm
+FP32 native                        n=2048 streams=1      298.8 us per GEMM     57.5 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation              n=2048 streams=1      111.7 us per GEMM    153.8 Tflop/s  error vs native 7.923e-07  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation, eager       n=2048 streams=1      111.4 us per GEMM    154.3 Tflop/s  error vs native 7.923e-07  (status mode 0 strategy 0 gemm
+FP64 native                        n=2048 streams=8      468.2 us per GEMM     36.7 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation         n=2048 streams=8      468.1 us per GEMM     36.7 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation, eager  n=2048 streams=8      362.4 us per GEMM     47.4 Tflop/s  error vs native 3.200e-14  (status mode 0 strategy 0 gemm
+FP32 native                        n=2048 streams=8      278.1 us per GEMM     61.8 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation              n=2048 streams=8      100.5 us per GEMM    171.0 Tflop/s  error vs native 7.923e-07  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation, eager       n=2048 streams=8      103.5 us per GEMM    165.9 Tflop/s  error vs native 7.923e-07  (status mode 0 strategy 0 gemm
+FP64 native                        n=4096 streams=1     3785.0 us per GEMM     36.3 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation         n=4096 streams=1     2506.7 us per GEMM     54.8 Tflop/s  error vs native 8.756e-15  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation, eager  n=4096 streams=1     2505.1 us per GEMM     54.9 Tflop/s  error vs native 8.756e-15  (status mode 0 strategy 0 gemm
+FP32 native                        n=4096 streams=1     2343.2 us per GEMM     58.7 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation              n=4096 streams=1      750.3 us per GEMM    183.2 Tflop/s  error vs native 1.567e-06  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation, eager       n=4096 streams=1      854.0 us per GEMM    160.9 Tflop/s  error vs native 1.567e-06  (status mode 0 strategy 0 gemm
+FP64 native                        n=4096 streams=8     3758.4 us per GEMM     36.6 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation         n=4096 streams=8     2131.5 us per GEMM     64.5 Tflop/s  error vs native 8.756e-15  (status mode 0 strategy 0 gemm
+FP64 fixed-point emulation, eager  n=4096 streams=8     2131.4 us per GEMM     64.5 Tflop/s  error vs native 8.756e-15  (status mode 0 strategy 0 gemm
+FP32 native                        n=4096 streams=8     1954.6 us per GEMM     70.3 Tflop/s  error vs native 0.000e+00  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation              n=4096 streams=8     1110.3 us per GEMM    123.8 Tflop/s  error vs native 1.567e-06  (status mode 0 strategy 0 gemm
+FP32 BF16x9 emulation, eager       n=4096 streams=8     1181.3 us per GEMM    116.3 Tflop/s  error vs native 1.567e-06  (status mode 0 strategy 0 gemm
+
+# FP32 GEMM C = A B^T: error against the exact product and time (fp32_fix_a.cu, fp32_fix_lt.cu, gb200-002, 30 November)
+n=1024 positive cublasSgemm as it is                              46.0 us  max err 1.737e-06  fro err 4.278e-07
+n=1024 positive cublasSgemm, 2 chunks along k                     55.4 us  max err 9.312e-07  fro err 2.188e-07
+n=1024 positive cublasSgemm, 4 chunks along k                     66.1 us  max err 4.737e-07  fro err 1.166e-07
+n=1024 positive cublasSgemm, 8 chunks along k                     96.8 us  max err 2.731e-07  fro err 7.231e-08
+n=1024 positive FP32 emulated by 3 x BF16                         31.4 us  max err 4.759e-07  fro err 1.171e-07
+n=1024 positive FP32 emulated by 3 x BF16, eager                  31.0 us  max err 4.759e-07  fro err 1.171e-07
+n=1024 positive FP32 emulated by 3 x BF16, eager, 2 chunks        50.2 us  max err 2.839e-07  fro err 7.751e-08
+n=1024 positive TF32 tensor cores                                  9.0 us  max err 1.294e-04  fro err 1.284e-05
+n=1024 positive FP64 native, rounded to FP32                      70.0 us  max err 4.842e-08  fro err 2.720e-08
+n=1024 positive FP64 fixed-point emulation, eager                388.6 us  max err 4.842e-08  fro err 2.720e-08
+n=1024 positive FP64 fixed-point emulation, eager, 32 bits       494.0 us  max err 4.842e-08  fro err 2.720e-08
+n=1024 positive FP64 fixed-point emulation, eager, 24 bits       152.5 us  max err 4.842e-08  fro err 2.720e-08
+n=1024 signed   cublasSgemm as it is                              45.5 us  max err 5.714e-07  fro err 5.743e-07
+n=1024 signed   cublasSgemm, 2 chunks along k                     55.4 us  max err 3.574e-07  fro err 4.061e-07
+n=1024 signed   cublasSgemm, 4 chunks along k                     66.1 us  max err 1.861e-07  fro err 2.906e-07
+n=1024 signed   cublasSgemm, 8 chunks along k                     96.8 us  max err 1.181e-07  fro err 2.108e-07
+n=1024 signed   FP32 emulated by 3 x BF16                         30.9 us  max err 1.513e-07  fro err 1.546e-07
+n=1024 signed   FP32 emulated by 3 x BF16, eager                  30.9 us  max err 1.513e-07  fro err 1.546e-07
+n=1024 signed   FP32 emulated by 3 x BF16, eager, 2 chunks        50.3 us  max err 1.760e-07  fro err 1.195e-07
+n=1024 signed   TF32 tensor cores                                 11.0 us  max err 1.469e-04  fro err 2.610e-04
+n=1024 signed   FP64 native, rounded to FP32                      70.0 us  max err 3.542e-08  fro err 2.534e-08
+n=1024 signed   FP64 fixed-point emulation, eager               2830.6 us  max err 3.542e-08  fro err 2.534e-08
+n=1024 signed   FP64 fixed-point emulation, eager, 32 bits       155.4 us  max err 3.542e-08  fro err 2.534e-08
+n=1024 signed   FP64 fixed-point emulation, eager, 24 bits       152.7 us  max err 3.542e-08  fro err 2.534e-08
+n=2048 positive cublasSgemm as it is                             294.5 us  max err 2.468e-06  fro err 5.991e-07
+n=2048 positive cublasSgemm, 2 chunks along k                    309.7 us  max err 1.297e-06  fro err 3.040e-07
+n=2048 positive cublasSgemm, 4 chunks along k                    340.3 us  max err 6.238e-07  fro err 1.578e-07
+n=2048 positive cublasSgemm, 8 chunks along k                    391.4 us  max err 3.997e-07  fro err 9.024e-08
+n=2048 positive FP32 emulated by 3 x BF16                        107.6 us  max err 6.208e-07  fro err 1.571e-07
+n=2048 positive FP32 emulated by 3 x BF16, eager                 107.5 us  max err 6.208e-07  fro err 1.571e-07
+n=2048 positive FP32 emulated by 3 x BF16, eager, 2 chunks       126.4 us  max err 3.663e-07  fro err 9.377e-08
+n=2048 positive TF32 tensor cores                                 26.9 us  max err 4.130e-05  fro err 1.493e-05
+n=2048 positive FP64 native, rounded to FP32                     493.6 us  max err 4.736e-08  fro err 2.734e-08
+n=2048 positive FP64 fixed-point emulation, eager                605.7 us  max err 4.736e-08  fro err 2.734e-08
+n=2048 positive FP64 fixed-point emulation, eager, 32 bits       605.6 us  max err 4.736e-08  fro err 2.734e-08
+n=2048 positive FP64 fixed-point emulation, eager, 24 bits       604.6 us  max err 4.736e-08  fro err 2.734e-08
+n=2048 signed   cublasSgemm as it is                             294.8 us  max err 1.039e-06  fro err 8.102e-07
+n=2048 signed   cublasSgemm, 2 chunks along k                    309.7 us  max err 5.764e-07  fro err 5.743e-07
+n=2048 signed   cublasSgemm, 4 chunks along k                    340.4 us  max err 3.204e-07  fro err 4.077e-07
+n=2048 signed   cublasSgemm, 8 chunks along k                    391.4 us  max err 1.731e-07  fro err 2.927e-07
+n=2048 signed   FP32 emulated by 3 x BF16                        108.0 us  max err 4.480e-07  fro err 2.114e-07
+n=2048 signed   FP32 emulated by 3 x BF16, eager                 108.3 us  max err 4.480e-07  fro err 2.114e-07
+n=2048 signed   FP32 emulated by 3 x BF16, eager, 2 chunks       126.5 us  max err 1.725e-07  fro err 1.572e-07
+n=2048 signed   TF32 tensor cores                                 27.3 us  max err 9.586e-05  fro err 2.613e-04
+n=2048 signed   FP64 native, rounded to FP32                     493.6 us  max err 3.358e-08  fro err 2.533e-08
+n=2048 signed   FP64 fixed-point emulation, eager                606.0 us  max err 3.358e-08  fro err 2.533e-08
+n=2048 signed   FP64 fixed-point emulation, eager, 32 bits       605.1 us  max err 3.358e-08  fro err 2.533e-08
+n=2048 signed   FP64 fixed-point emulation, eager, 24 bits       604.6 us  max err 3.358e-08  fro err 2.533e-08
+n=4096 positive cublasSgemm as it is                            2311.8 us  max err 3.289e-06  fro err 8.404e-07
+n=4096 positive cublasSgemm, 2 chunks along k                   2378.8 us  max err 1.742e-06  fro err 4.237e-07
+n=4096 positive cublasSgemm, 4 chunks along k                   2324.3 us  max err 9.042e-07  fro err 2.165e-07
+n=4096 positive cublasSgemm, 8 chunks along k                   2494.3 us  max err 5.038e-07  fro err 1.171e-07
+n=4096 positive FP32 emulated by 3 x BF16                        683.6 us  max err 9.136e-07  fro err 2.093e-07
+n=4096 positive FP32 emulated by 3 x BF16, eager                 686.0 us  max err 9.136e-07  fro err 2.093e-07
+n=4096 positive FP32 emulated by 3 x BF16, eager, 2 chunks       718.5 us  max err 5.015e-07  fro err 1.192e-07
+n=4096 positive TF32 tensor cores                                175.3 us  max err 5.640e-05  fro err 2.567e-05
+n=4096 positive FP64 native, rounded to FP32                    4012.4 us  max err 4.306e-08  fro err 2.727e-08
+n=4096 positive FP64 fixed-point emulation, eager               4067.5 us  max err 4.306e-08  fro err 2.727e-08
+n=4096 positive FP64 fixed-point emulation, eager, 32 bits      4071.9 us  max err 4.306e-08  fro err 2.727e-08
+n=4096 positive FP64 fixed-point emulation, eager, 24 bits      4066.1 us  max err 4.306e-08  fro err 2.727e-08
+n=4096 signed   cublasSgemm as it is                            2312.1 us  max err 1.754e-06  fro err 1.145e-06
+n=4096 signed   cublasSgemm, 2 chunks along k                   2379.3 us  max err 9.886e-07  fro err 8.119e-07
+n=4096 signed   cublasSgemm, 4 chunks along k                   2324.3 us  max err 5.295e-07  fro err 5.756e-07
+n=4096 signed   cublasSgemm, 8 chunks along k                   2494.9 us  max err 3.512e-07  fro err 4.101e-07
+n=4096 signed   FP32 emulated by 3 x BF16                        687.4 us  max err 4.263e-07  fro err 2.857e-07
+n=4096 signed   FP32 emulated by 3 x BF16, eager                 718.0 us  max err 4.263e-07  fro err 2.857e-07
+n=4096 signed   FP32 emulated by 3 x BF16, eager, 2 chunks       724.1 us  max err 2.732e-07  fro err 2.131e-07
+n=4096 signed   TF32 tensor cores                                157.9 us  max err 9.071e-05  fro err 2.616e-04
+n=4096 signed   FP64 native, rounded to FP32                    3783.1 us  max err 3.386e-08  fro err 2.540e-08
+n=4096 signed   FP64 fixed-point emulation, eager               4068.8 us  max err 3.386e-08  fro err 2.540e-08
+n=4096 signed   FP64 fixed-point emulation, eager, 32 bits      4073.6 us  max err 3.386e-08  fro err 2.540e-08
+n=4096 signed   FP64 fixed-point emulation, eager, 24 bits      4067.6 us  max err 3.386e-08  fro err 2.540e-08
+n=2048: 14 cuBLASLt algorithms for FP32 (status 0)
+n=2048 algo  16 split-K  1 reduction 0      444.4 us  max err 2.671e-06  fro err 5.977e-07
+n=1024: 14 cuBLASLt algorithms for FP32 (status 0)
+n=1024 algo  16 split-K  1 reduction 0       76.2 us  max err 1.816e-06  fro err 4.267e-07
+
+# First factorizations with HICMA_CUBLAS_EMULATION (experiment tree hicma-x-emu; 0 none, 1 FP64, 3 FP64 + FP32, 7 the same with the eager strategy); the job then hung on a script error
+k8_40960_2048_1.0e-8_offline_emu3            residual=4.858245e-09 info=0      DP/SP/HP/low=698/442/0/0            potrf_s=0.60785   Tflops=37.686209  CORRECT  -                            wall_s=143     util_mean=70% util_max=100% mem_peak=150.9GB power_peak=551W
+k8_40960_2048_1.0e-8_offline_emu0            residual=2.286497e-08 info=0      DP/SP/HP/low=698/442/0/0            potrf_s=0.66461   Tflops=34.467692  suspicious -                            wall_s=143     util_mean=2% util_max=100% mem_peak=150.9GB power_peak=1020W
+k8_40960_2048_1.0e-8_offline_emu1            residual=2.286497e-08 info=0      DP/SP/HP/low=698/442/0/0            potrf_s=0.66417   Tflops=34.490470  suspicious -                            wall_s=153     util_mean=84% util_max=100% mem_peak=150.9GB power_peak=598W
+k8_40960_2048_1.0e-8_offline_emu7            residual=4.689824e-09 info=0      DP/SP/HP/low=698/442/0/0            potrf_s=0.77755   Tflops=29.461173  CORRECT  -                            wall_s=153     util_mean=83% util_max=100% mem_peak=151.5GB power_peak=625W

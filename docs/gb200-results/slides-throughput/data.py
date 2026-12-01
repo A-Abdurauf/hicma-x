@@ -79,3 +79,33 @@ if __name__ == "__main__":
     print(len(ONE), len(ONE_ERR), len(FOUR3D), len(FOUR2D), {k: len(v) for k, v in CACHE.items()}, len(SCAL), len(G8))
     print(ONE[("1e-2", "ONLINE")], FOUR2D[("1e-4", "ONLINE")], CACHE["mx_c11"][("1e-2", "OFFLINE")], CACHE["no_c00"][("1e-2", "OFFLINE")], g8("online", "g8_n2_no"), g8("online", "g4_n1_no"))
     print(sorted(k for k in SCAL if k[1] == "1e-2"))
+
+# ---- runs of the night of 30 November (all at the full clock)
+def lines(name):
+    return [l for l in open(T + name) if not l.startswith("#") and l.strip()]
+# weak scaling in the form of the paper's Fig. 9: (gpus, N, "1e-4:online" | ... | "fp64") -> Tflop/s; FP64 share of the GEMMs of the fp64 runs
+WS, WS_DP = {}, {}
+for l in lines("WS_weak_scaling_lines.txt"):
+    m = re.match(r"q3_(\d+)_2048_(1\.0e-\d+)_(offline|online)_ws_g(\d)(_fp64)?(?:_retry)?\s.*DP/SP/HP/low=(\S+).*Tflops=([0-9.]+)", l)
+    if not m: continue
+    key = (int(m.group(4)), int(m.group(1)), "fp64" if m.group(5) else ACC(m.group(2)) + ":" + m.group(3))
+    WS[key] = float(m.group(7))
+    if m.group(5): c = [int(x) for x in m.group(6).split("/")]; WS_DP[key[:2]] = c[0] / sum(c)
+PEAK = float(re.search(r"dgemm n=16384 .*Tflops=([0-9.]+)", open(T + "WS_weak_scaling_lines.txt").read()).group(1))
+def G8v(name):                       # mean of the runs of one name of G8_lines.txt (without the repeat suffix)
+    v = G8[name]; return sum(v) / len(v) if v else None
+# MXFP4 as a drop-in (branch mx-formats, one GPU): (N, acc, MODE, variant) -> (Tflop/s, relative error or None, info)
+DROP = {}
+for l in lines("FC_mxfp4_dropin_lines.txt"):
+    m = re.match(r"k8_(\d+)_2048_(1\.0e-\d)_(offline|online)_mxb_(no|mxfp8|mxfp4|nvfp4)\s+residual=(\S+)\s+info=(\S+).*Tflops=([0-9.]+)", l)
+    if m: DROP[(int(m.group(1)), ACC(m.group(2)), m.group(3).upper(), m.group(4))] = (float(m.group(7)), float(m.group(5)), m.group(6))
+# unscaled FP8, PR against upstream, one GPU: (acc, MODE, "pr" | "up") -> (Tflop/s, info)
+UNS = {}
+for l in lines("FC_unscaled_fp8_lines.txt"):
+    m = re.match(r"k8_143360_2048_(1\.0e-\d)_(offline|online)_(pr15|main)_fp8_unscaled_fc\s+residual=\S+\s+info=(\S+).*Tflops=([0-9.]+)", l)
+    if m: UNS[(ACC(m.group(1)), m.group(2).upper(), "pr" if m.group(3) == "pr15" else "up")] = (float(m.group(5)), m.group(4))
+# FP32 GEMM kernels at n = 2048, positive data: name -> (microseconds, error against the exact product in the Frobenius norm)
+K32 = {}
+for l in open(T + "EMU_fp32_fp64_emulation.txt"):
+    m = re.match(r"n=2048 positive (.*?)\s+([0-9.]+) us\s+max err \S+\s+fro err (\S+)", l)
+    if m: K32[m.group(1).strip()] = (float(m.group(2)), float(m.group(3)))
